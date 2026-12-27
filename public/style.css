@@ -1,10 +1,18 @@
-/* Navigation Active State Pill */
-.nav-pill.active {
-  background-color: #0A458C;
-  color: #FFFFFF;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-}
-
-.nav-pill:hover {
-  transition: all 0.2s ease-in-out;
-}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:15px system-ui,sans-serif;background:#f2f5f9;color:#132238}
+header{display:flex;gap:12px;align-items:center;padding:12px 16px;background:#0a458c;color:#fff}
+header b{font-size:22px;margin-right:auto}header b span{color:#ffc107}
+main{display:grid;gap:12px;padding:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 4px #0002}
+#map{grid-column:1/-1;height:360px;z-index:0}
+#auth{max-width:360px;margin:40px auto}
+form{display:grid;gap:8px;margin-bottom:12px}
+input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #c5cfdd}
+button{background:#0a458c;color:#fff;cursor:pointer}button.alt{background:#fff;color:#0a458c}
+ul{padding:0;list-style:none}li{padding:8px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
+#msg{text-align:center;color:#b00020}
+.wide{grid-column:1/-1;margin:0}
+#passCard{white-space:pre-line;border:2px solid #0a458c;border-left:10px solid #ffc107;border-radius:10px;padding:14px;margin-bottom:12px;font-weight:600}
+li button{padding:4px 10px}
+@media print{header,#msg,.wide,.card,form,button{display:none!important}
+body[data-print=pass] #pass,body[data-print=schedule] #schedule{display:block!important;box-shadow:none}}
