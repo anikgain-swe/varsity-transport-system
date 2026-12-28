@@ -14,6 +14,7 @@ const say = m => { $("msg").textContent = m; };
 function show(loggedIn) {
   $("auth").hidden = loggedIn;
   $("app").hidden = $("logout").hidden = $("bell").hidden = !loggedIn;
+  if (!loggedIn) $("manage").hidden = true;
 }
 
 const fields = {
@@ -36,7 +37,7 @@ function list(id, items, label, type) {
   $(id).replaceChildren(...items.map(item => {
     const li = document.createElement("li");
     li.textContent = label(item);
-    if (user.role === "admin") {
+    if (id === "records" || id === "pending") {
       const del = document.createElement("button");
       del.textContent = "Delete";
       del.className = "alt";
@@ -63,12 +64,12 @@ async function load() {
   show(true);
   $("who").textContent = `${user.name} · ${user.role}`;
   $("driver").hidden = user.role !== "driver";
-  $("admin").hidden = user.role !== "admin";
   data = d;
   showBuses();
   showNotices();
   showPass();
-  list("users", d.users, u => `${u.role}: ${u.name} (${u.uid})`, "user");
+  showRecords();
+  showView();
   list("pending", d.pending, s => `${s.name} (${s.uid})`, "student");
   d.pending.forEach((s, i) => {
     const ok = document.createElement("button");
@@ -93,6 +94,33 @@ async function load() {
     L.circleMarker([b.lat, b.lng], { radius: 9 }).bindTooltip(label, { permanent: true }).addTo(markers);
   });
 }
+
+function showRecords() {
+  const type = $("what").value;
+  const items = { bus: data.buses, route: data.routes, user: data.users, post: data.posts }[type];
+  const label = {
+    bus: b => `${b.name} · ${b.route || "no route"} · driver: ${b.driver || "none"}`,
+    route: r => `${r.name}: ${r.stops}`,
+    user: u => `${u.role}: ${u.name} (${u.uid})`,
+    post: p => `[${p.kind}] ${p.text}`
+  }[type];
+  list("records", items, label, type);
+}
+$("what").onchange = () => data && showRecords();
+
+// Admin sees either the portal or the manage page
+let managing = false;
+function showView() {
+  const admin = user.role === "admin";
+  if (!admin) managing = false;
+  $("manage").hidden = !admin;
+  $("manage").textContent = managing ? "Back" : "Manage";
+  document.querySelectorAll("#app > :not(#admin):not(#driver):not(#pass):not(#notices)").forEach(el => { el.hidden = managing; });
+  if (managing) $("notices").hidden = true;
+  $("admin").hidden = !managing;
+  if (!managing) map?.invalidateSize();
+}
+$("manage").onclick = () => { managing = !managing; showView(); };
 
 function showBuses() {
   const q = $("search").value.toLowerCase();
