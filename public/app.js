@@ -136,12 +136,29 @@ function showView() {
 const openPage = name => { page = page === name ? "" : name; say(""); showView(); };
 $("manage").onclick = () => openPage("admin");
 
+let me = null;
+const favourite = () => localStorage.getItem("myBus");
+$("near").onclick = () => {
+  if (!navigator.geolocation) return say("This browser has no location support");
+  navigator.geolocation.getCurrentPosition(p => {
+    me = [p.coords.latitude, p.coords.longitude];
+    say("");
+    showBuses();
+  }, () => say("Could not get your location. Allow location and try again."));
+};
+// Rough guess: road is about 1.3 times the straight line, traffic speed at least 15 km/h
+function distanceText(b) {
+  if (!me || !window.L) return "";
+  const km = L.latLng(me).distanceTo([b.lat, b.lng]) * 1.3 / 1000;
+  return `📍 about ${km.toFixed(1)} km · ~${Math.ceil(km / Math.max(15, b.speed || 0) * 60)} min`;
+}
+
 function showBuses() {
   const q = $("search").value.toLowerCase();
   const found = data.buses.filter(b => {
     const stops = data.routes.find(r => r.name === b.route)?.stops || "";
     return `${b.name} ${b.route} ${stops}`.toLowerCase().includes(q) && (!$("free").checked || b.seats > 0);
-  });
+  }).sort((a, b) => (String(b.id) === favourite()) - (String(a.id) === favourite()));
   list("buses", found, b => `${b.name} · ${b.route || "no route"} · ${b.seats}/${b.capacity} seats free · ${b.seats === 0 ? "Full" : b.seats <= b.capacity / 4 ? "Crowded" : "Available"} · ${live(b) ? `🟢 ${b.speed || 0} km/h` : "offline"}`, "bus");
   found.forEach((b, i) => {
     if (!live(b)) return;
@@ -149,6 +166,20 @@ function showBuses() {
     track.textContent = "Track";
     track.onclick = () => { map?.setView([b.lat, b.lng], 16); $("map").scrollIntoView({ behavior: "smooth" }); };
     $("buses").children[i].append(track);
+  });
+  found.forEach((b, i) => {
+    const row = $("buses").children[i];
+    const star = document.createElement("button");
+    const mine = String(b.id) === favourite();
+    star.textContent = mine ? "⭐ My bus" : "☆";
+    star.className = "alt";
+    star.onclick = () => { localStorage.setItem("myBus", mine ? "" : b.id); showBuses(); };
+    row.append(star);
+    if (live(b) && me) {
+      const info = document.createElement("small");
+      info.textContent = distanceText(b);
+      row.append(info);
+    }
   });
   // Admin sees each bus driver's latest alert on that bus, for 12 hours
   if (user.role === "admin") found.forEach((b, i) => {
