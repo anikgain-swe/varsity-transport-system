@@ -52,6 +52,11 @@
     <form data-post="admin/driver"><input name="uid" placeholder="Driver ID" required><input name="name" placeholder="Driver name" required><input name="password" type="password" placeholder="Driver password" required><button>Add driver</button></form>
     <form data-post="admin/bus"><input name="name" placeholder="Bus name" required><input name="route" placeholder="Route name"><input name="driver" placeholder="Driver ID"><input name="capacity" type="number" min="1" placeholder="Capacity" required><button>Add bus</button></form>
     <form data-post="admin/route"><input name="name" placeholder="Route name" required><input name="stops" placeholder="Stops, comma separated"><input name="times" placeholder="Times, e.g. 7:30 AM, 5:30 PM"><button>Add route</button></form>
+    <h3>Route stops on map</h3>
+    <select id="editRoute"></select>
+    <p>Click the map to add stops in order, then save.</p>
+    <div id="editor"></div>
+    <button id="undoStop" class="alt">Remove last stop</button> <button id="saveStops">Save stops</button>
     <h3>Edit or delete</h3>
     <select id="what"><option value="bus">Buses</option><option value="route">Routes</option><option value="driver">Drivers</option><option value="student">Students</option><option value="post">Posts and notices</option></select>
     <ul id="records"></ul>

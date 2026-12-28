@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS profiles(uid TEXT PRIMARY KEY, department TEXT, corri
 CREATE TABLE IF NOT EXISTS posts(id SERIAL PRIMARY KEY, kind TEXT, text TEXT, author TEXT, created BIGINT);
 ALTER TABLE buses ADD COLUMN IF NOT EXISTS speed INTEGER DEFAULT 0;
 ALTER TABLE buses ADD COLUMN IF NOT EXISTS tracker TEXT DEFAULT replace(gen_random_uuid()::text,'-','');
+ALTER TABLE routes ADD COLUMN IF NOT EXISTS points TEXT DEFAULT '[]';
 `;
 
 // "?" placeholders become $1, $2 ... for PostgreSQL
@@ -204,6 +205,16 @@ app.put("/api/admin/:type/:id", only("admin"), async (req, res) => {
       await run("DELETE FROM sessions WHERE user_id=?", id);
     }
   } else return fail(res, 404, "Unknown type");
+  changed(); res.json({});
+});
+
+// Stops placed on the map, in order: [{ name, lat, lng }]
+app.put("/api/points/:id", only("admin"), async (req, res) => {
+  const list = req.body?.points;
+  const ok = Array.isArray(list) && list.length <= 60 && list.every(p => p && text(p.name) && Number.isFinite(p.lat) && Number.isFinite(p.lng));
+  if (!ok) return fail(res, 400, "Invalid stops");
+  const points = list.map(p => ({ name: text(p.name).slice(0, 60), lat: p.lat, lng: p.lng }));
+  await run("UPDATE routes SET points=?,stops=? WHERE id=?", JSON.stringify(points), points.map(p => p.name).join(", "), Number(req.params.id));
   changed(); res.json({});
 });
 

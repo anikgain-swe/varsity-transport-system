@@ -92,6 +92,18 @@ async function load() {
   for (const id in pins) {
     if (!d.buses.some(b => b.id == id && live(b))) { pins[id].remove(); delete pins[id]; }
   }
+  lines.clearLayers().addTo(map);
+  d.routes.forEach(r => {
+    const points = stopsOf(r);
+    L.polyline(points, { weight: 4, opacity: 0.6 }).addTo(lines);
+    points.forEach(p => {
+      const label = document.createElement("span");
+      label.textContent = `${p.name} (${r.name})`;
+      L.circleMarker(p, { radius: 6, fillOpacity: 1, fillColor: myStop() === `${r.id}:${p.name}` ? "#ffc107" : "#fff" })
+        .bindTooltip(label).addTo(lines)
+        .on("click", () => { localStorage.setItem("myStop", `${r.id}:${p.name}`); say(`Your stop: ${p.name}`); refresh(); });
+    });
+  });
   d.buses.filter(live).forEach(b => {
     const label = document.createElement("span");
     label.textContent = `${b.name} · ${b.speed || 0} km/h · ${b.seats} seats`;
@@ -125,12 +137,62 @@ function showRequests() {
   $("manage").textContent = page === "admin" ? "Back" : count ? `Manage (${count})` : "Manage";
 }
 
+// Route stops: students pick one on the map, admin places them
+const lines = window.L && L.layerGroup();
+const myStop = () => localStorage.getItem("myStop");
+const stopsOf = r => JSON.parse(r.points || "[]");
+let editor, draftLayer, draft = [];
+
+function drawDraft() {
+  draftLayer.clearLayers();
+  L.polyline(draft).addTo(draftLayer);
+  draft.forEach((p, i) => {
+    const label = document.createElement("span");
+    label.textContent = `${i + 1}. ${p.name}`;
+    L.circleMarker(p, { radius: 6 }).bindTooltip(label, { permanent: true }).addTo(draftLayer);
+  });
+}
+function pickRoute() {
+  const route = data.routes.find(r => String(r.id) === $("editRoute").value);
+  draft = route ? stopsOf(route) : [];
+  drawDraft();
+  if (draft.length) editor.fitBounds(draft.map(p => [p.lat, p.lng]), { maxZoom: 15 });
+}
+function showEditor() {
+  if (!window.L) return;
+  if (!editor) {
+    editor = L.map("editor").setView([23.8759, 90.3202], 12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap contributors" }).addTo(editor);
+    draftLayer = L.layerGroup().addTo(editor);
+    editor.on("click", e => {
+      if (!$("editRoute").value) return say("Add a route first");
+      const name = prompt("Stop name");
+      if (!name?.trim()) return;
+      draft.push({ name: name.trim(), lat: e.latlng.lat, lng: e.latlng.lng });
+      drawDraft();
+    });
+  }
+  editor.invalidateSize();
+  // keep unsaved stops when the page refreshes its data
+  const chosen = $("editRoute").value;
+  $("editRoute").replaceChildren(...data.routes.map(r => new Option(r.name, r.id)));
+  if (data.routes.some(r => String(r.id) === chosen)) $("editRoute").value = chosen;
+  else pickRoute();
+}
+$("editRoute").onchange = pickRoute;
+$("undoStop").onclick = () => { draft.pop(); drawDraft(); };
+$("saveStops").onclick = () => {
+  if (!$("editRoute").value) return say("Add a route first");
+  api("points/" + $("editRoute").value, { points: draft }, "PUT").then(() => say("Stops saved")).catch(e => say(e.message));
+};
+
 function showView() {
   if (user.role !== "admin") page = "";
   $("manage").hidden = user.role !== "admin";
   showRequests();
   document.querySelectorAll("#app > :not(#admin):not(#driver):not(#pass)").forEach(el => { el.hidden = !!page; });
   $("admin").hidden = page !== "admin";
+  if (page === "admin") showEditor();
   $("headline").hidden = !!page || !!$("headline").dataset.empty;
   if (!page) map?.invalidateSize();
 }
@@ -181,6 +243,23 @@ function showBuses() {
       info.textContent = distanceText(b);
       row.append(info);
     }
+  });
+  found.forEach((b, i) => {
+    const route = data.routes.find(r => r.name === b.route);
+    if (!route || !live(b) || !window.L) return;
+    const points = stopsOf(route);
+    const mine = points.findIndex(p => `${route.id}:${p.name}` === myStop());
+    if (mine < 0) return;
+    const gap = (a, c) => L.latLng(a).distanceTo(c);
+    let near = 0;
+    points.forEach((p, n) => { if (gap(b, p) < gap(b, points[near])) near = n; });
+    // along the stops from the bus to your stop
+    let metres = gap(b, points[near]);
+    for (let n = Math.min(near, mine); n < Math.max(near, mine); n++) metres += gap(points[n], points[n + 1]);
+    const km = metres * 1.2 / 1000;
+    const info = document.createElement("small");
+    info.textContent = `🚏 ${points[mine].name}: bus is near ${points[near].name}, about ${km.toFixed(1)} km · ~${Math.ceil(km / Math.max(15, b.speed || 0) * 60)} min`;
+    $("buses").children[i].append(info);
   });
   // Admin sees each bus driver's latest alert on that bus, for 12 hours
   if (user.role === "admin") found.forEach((b, i) => {
