@@ -14,7 +14,7 @@ const say = m => { $("msg").textContent = m; };
 function show(loggedIn) {
   $("auth").hidden = loggedIn;
   $("app").hidden = $("logout").hidden = !loggedIn;
-  if (!loggedIn) $("manage").hidden = $("add").hidden = true;
+  if (!loggedIn) $("manage").hidden = true;
 }
 
 const fields = {
@@ -109,7 +109,7 @@ function showRecords() {
 $("what").onchange = () => data && showRecords();
 
 // Admin sees either the portal or the manage page
-let page = ""; // "" is the portal, or "adding" / "admin"
+let page = ""; // "" is the portal, "admin" is the Manage page
 function showRequests() {
   const count = user.role === "admin" ? data.pending.length : 0;
   $("manage").textContent = page === "admin" ? "Back" : count ? `Manage (${count})` : "Manage";
@@ -117,17 +117,14 @@ function showRequests() {
 
 function showView() {
   if (user.role !== "admin") page = "";
-  $("add").hidden = $("manage").hidden = user.role !== "admin";
-  $("add").textContent = page === "adding" ? "Back" : "Add";
+  $("manage").hidden = user.role !== "admin";
   showRequests();
-  document.querySelectorAll("#app > :not(#admin):not(#adding):not(#driver):not(#pass)").forEach(el => { el.hidden = !!page; });
+  document.querySelectorAll("#app > :not(#admin):not(#driver):not(#pass)").forEach(el => { el.hidden = !!page; });
   $("admin").hidden = page !== "admin";
-  $("adding").hidden = page !== "adding";
   if (!page) map?.invalidateSize();
 }
 const openPage = name => { page = page === name ? "" : name; say(""); showView(); };
 $("manage").onclick = () => openPage("admin");
-$("add").onclick = () => openPage("adding");
 
 function showBuses() {
   const q = $("search").value.toLowerCase();
