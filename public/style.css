@@ -16,3 +16,4 @@ ul{padding:0;list-style:none}li{padding:8px 0;border-bottom:1px solid #eee;displ
 li button{padding:4px 10px}
 @media print{header,#msg,.wide,.card,form,button{display:none!important}
 body[data-print=pass] #pass,body[data-print=schedule] #schedule{display:block!important;box-shadow:none}}
+#msg{position:sticky;top:0;z-index:5;background:#fff}#msg:empty{display:none}

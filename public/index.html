@@ -44,6 +44,7 @@
   <section id="admin" class="card" hidden>
     <h2>Admin</h2>
     <h3>Waiting for approval</h3><ul id="pending"></ul>
+    <h3>Drivers and students</h3><ul id="users"></ul>
     <form data-post="posts"><input type="hidden" name="kind" value="notice"><input name="text" placeholder="Notice to everyone" required><button>Send notice</button></form>
     <form data-post="admin/driver"><input name="uid" placeholder="Driver ID" required><input name="name" placeholder="Driver name" required><input name="password" type="password" placeholder="Driver password" required><button>Add driver</button></form>
     <form data-post="admin/bus"><input name="name" placeholder="Bus name" required><input name="route" placeholder="Route name"><input name="driver" placeholder="Driver ID"><input name="capacity" type="number" min="1" placeholder="Capacity" required><button>Add bus</button></form>

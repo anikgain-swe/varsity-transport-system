@@ -91,6 +91,7 @@ app.get("/api/data", async (req, res) => {
   res.json({
     user: req.user,
     pending: req.user.role === "admin" ? await all("SELECT id,uid,name FROM users WHERE NOT approved ORDER BY id") : [],
+    users: req.user.role === "admin" ? await all("SELECT id,uid,name,role FROM users WHERE approved AND role<>'admin' ORDER BY role,name") : [],
     profile: await one("SELECT * FROM profiles WHERE uid=?", req.user.uid) || {},
     buses: await all("SELECT * FROM buses"),
     routes: await all("SELECT * FROM routes"),
@@ -149,9 +150,42 @@ app.post("/api/approve/:id", only("admin"), async (req, res) => {
   changed(); res.json({});
 });
 
+// Edit a bus, route, driver or student
+app.put("/api/admin/:type/:id", only("admin"), async (req, res) => {
+  const b = req.body || {}, type = req.params.type, id = Number(req.params.id);
+  if (type === "bus") {
+    const cap = Number(b.capacity);
+    if (!text(b.name) || !Number.isInteger(cap) || cap < 1) return fail(res, 400, "Bus name and capacity are required");
+    await run("UPDATE buses SET name=?,route=?,driver=?,capacity=?,seats=LEAST(seats,?) WHERE id=?", text(b.name), text(b.route), text(b.driver), cap, cap, id);
+  } else if (type === "route") {
+    if (!text(b.name)) return fail(res, 400, "Route name is required");
+    const old = await one("SELECT name FROM routes WHERE id=?", id);
+    if (old) await run("UPDATE buses SET route=? WHERE route=?", text(b.name), old.name);
+    await run("UPDATE routes SET name=?,stops=?,times=? WHERE id=?", text(b.name), text(b.stops), text(b.times), id);
+  } else if (type === "user") {
+    const password = String(b.password || "");
+    if (!text(b.name) || (password && password.length < 8)) return fail(res, 400, "Name is required, new password needs 8+ characters");
+    await run("UPDATE users SET name=? WHERE id=? AND role<>'admin'", text(b.name), id);
+    if (password) {
+      await run("UPDATE users SET pass=? WHERE id=? AND role<>'admin'", hash(password), id);
+      await run("DELETE FROM sessions WHERE user_id=?", id);
+    }
+  } else return fail(res, 404, "Unknown type");
+  changed(); res.json({});
+});
+
 app.delete("/api/admin/:type/:id", only("admin"), async (req, res) => {
-  const table = { bus: "buses", route: "routes", post: "posts", student: "users" }[req.params.type];
+  const table = { bus: "buses", route: "routes", post: "posts", student: "users", user: "users" }[req.params.type];
   if (!table) return fail(res, 404, "Unknown type");
+  if (req.params.type === "user") {
+    const user = await one("SELECT uid FROM users WHERE id=? AND role<>'admin'", Number(req.params.id));
+    if (user) {
+      await run("UPDATE buses SET driver='', seen=NULL WHERE driver=?", user.uid);
+      await run("DELETE FROM profiles WHERE uid=?", user.uid);
+      await run("DELETE FROM users WHERE id=?", Number(req.params.id));
+    }
+    changed(); return res.json({});
+  }
   await run(`DELETE FROM ${table} WHERE id=?${table === "users" ? " AND NOT approved" : ""}`, Number(req.params.id));
   changed(); res.json({});
 });

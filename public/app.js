@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let map, markers, user, data, watch, lastSent = 0;
+let map, markers, user, data, watch;
 
 async function api(path, body, method = body ? "POST" : "GET") {
   const res = await fetch("/api/" + path, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
@@ -16,6 +16,21 @@ function show(loggedIn) {
   $("app").hidden = $("logout").hidden = $("bell").hidden = !loggedIn;
 }
 
+const fields = {
+  bus: { name: "Bus name", route: "Route name", driver: "Driver ID", capacity: "Capacity" },
+  route: { name: "Route name", stops: "Stops", times: "Times" },
+  user: { name: "Name", password: "New password (leave empty to keep)" }
+};
+function editItem(type, item) {
+  const body = {};
+  for (const [key, label] of Object.entries(fields[type])) {
+    const value = prompt(label, item[key] ?? "");
+    if (value === null) return;
+    body[key] = value;
+  }
+  api(`admin/${type}/${item.id}`, body, "PUT").then(() => say("Saved")).catch(e => say(e.message));
+}
+
 // textContent only, so user input can never run as code
 function list(id, items, label, type) {
   $(id).replaceChildren(...items.map(item => {
@@ -27,6 +42,13 @@ function list(id, items, label, type) {
       del.className = "alt";
       del.onclick = () => confirm("Delete?") && api(`admin/${type}/${item.id}`, null, "DELETE").catch(e => say(e.message));
       li.append(del);
+      if (fields[type]) {
+        const change = document.createElement("button");
+        change.textContent = "Edit";
+        change.className = "alt";
+        change.onclick = () => editItem(type, item);
+        li.append(change);
+      }
     }
     return li;
   }));
@@ -46,6 +68,7 @@ async function load() {
   showBuses();
   showNotices();
   showPass();
+  list("users", d.users, u => `${u.role}: ${u.name} (${u.uid})`, "user");
   list("pending", d.pending, s => `${s.name} (${s.uid})`, "student");
   d.pending.forEach((s, i) => {
     const ok = document.createElement("button");
@@ -130,21 +153,50 @@ document.querySelectorAll("form[data-post]").forEach(form => {
   };
 });
 
+let heartbeat, position, wakeLock;
+
+// Keeps the screen on while the driver is sharing
+async function keepAwake() {
+  try { wakeLock = await navigator.wakeLock.request("screen"); }
+  catch { say("Keep the screen on while sharing"); }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && watch !== undefined) keepAwake();
+});
+
 function stopGps() {
   if (watch === undefined) return;
   navigator.geolocation.clearWatch(watch);
-  watch = undefined;
+  clearInterval(heartbeat);
+  wakeLock?.release().catch(() => {});
+  watch = position = undefined;
   $("gps").textContent = "Start sharing location";
 }
 
+// Sends the last known position again, so a standing bus stays live
+async function sendPosition() {
+  if (!position) return;
+  try {
+    await api("driver", position);
+    say("Location shared at " + new Date().toLocaleTimeString());
+  } catch (e) { say(e.message); }
+}
+
 $("gps").onclick = () => {
-  if (watch !== undefined) { stopGps(); return api("driver", { stop: true }).catch(e => say(e.message)); }
+  if (watch !== undefined) { stopGps(); say("Sharing stopped"); return api("driver", { stop: true }).catch(e => say(e.message)); }
+  if (!navigator.geolocation) return say("This browser has no location support");
   $("gps").textContent = "Stop sharing";
+  say("Getting location...");
+  keepAwake();
   watch = navigator.geolocation.watchPosition(p => {
-    if (Date.now() - lastSent < 5000) return;
-    lastSent = Date.now();
-    api("driver", { lat: p.coords.latitude, lng: p.coords.longitude }).catch(e => say(e.message));
-  }, err => { stopGps(); say(err.message); }, { enableHighAccuracy: true });
+    const first = !position;
+    position = { lat: p.coords.latitude, lng: p.coords.longitude };
+    if (first) sendPosition();
+  }, err => {
+    if (err.code === 1) stopGps();
+    say(err.code === 1 ? "Location permission is blocked. Allow it in browser settings." : "Location not found yet: " + err.message);
+  }, { enableHighAccuracy: true });
+  heartbeat = setInterval(sendPosition, 10000);
 };
 
 $("logout").onclick = async () => { stopGps(); await api("logout", {}); location.reload(); };
