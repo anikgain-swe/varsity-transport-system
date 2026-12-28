@@ -57,7 +57,7 @@ function list(id, items, label, type) {
   if (!items.length) $(id).textContent = "Nothing yet";
 }
 
-const live = b => b.seen && Date.now() - b.seen < 60000;
+const live = b => b.seen && Date.now() - b.seen < 3 * 60000;
 
 async function load() {
   const d = await api("data");
@@ -69,6 +69,7 @@ async function load() {
   showBuses();
   showNotices();
   showPass();
+  showAlerts();
   showRecords();
   showView();
   list("pending", d.pending, s => `${s.name} (${s.uid})`, "student");
@@ -79,7 +80,7 @@ async function load() {
     $("pending").children[i].append(ok);
   });
   list("routes", d.routes, r => `${r.name}: ${r.stops} | ${r.times}`, "route");
-  list("posts", d.posts.filter(p => p.kind !== "notice"), p => `[${p.kind}] ${p.text} — ${p.author}`, "post");
+  list("posts", d.posts.filter(p => p.kind !== "notice" && p.kind !== "alert"), p => `[${p.kind}] ${p.text} — ${p.author}`, "post");
 
   if (!window.L) return;
   if (!map) {
@@ -107,7 +108,7 @@ function showRecords() {
   const type = $("what").value;
   const items = { bus: data.buses, route: data.routes, driver: data.users.filter(u => u.role === "driver"), student: data.users.filter(u => u.role === "student"), post: data.posts }[type];
   const label = {
-    bus: b => `${b.name} · ${b.route || "no route"} · driver: ${b.driver || "none"}`,
+    bus: b => `${b.name} · ${b.route || "no route"} · driver: ${b.driver || "none"} · tracker ID: ${b.tracker}`,
     route: r => `${r.name}: ${r.stops}`,
     driver: u => `${u.name} (${u.uid})`,
     student: u => `${u.name} (${u.uid})`,
@@ -149,6 +150,15 @@ function showBuses() {
     track.onclick = () => { map?.setView([b.lat, b.lng], 16); $("map").scrollIntoView({ behavior: "smooth" }); };
     $("buses").children[i].append(track);
   });
+  // Admin sees each bus driver's latest alert on that bus, for 12 hours
+  if (user.role === "admin") found.forEach((b, i) => {
+    const alert = b.driver && data.posts.find(p => p.kind === "alert" && p.author.endsWith(`(${b.driver})`) && Date.now() - p.created < 12 * 3600e3);
+    if (!alert) return;
+    const line = document.createElement("strong");
+    line.className = "alert";
+    line.textContent = `⚠️ ${alert.text} · ${new Date(alert.created).toLocaleTimeString()}`;
+    $("buses").children[i].append(line);
+  });
 }
 $("search").oninput = $("free").onchange = () => data && showBuses();
 
@@ -157,6 +167,32 @@ function showNotices() {
   list("news", news, p => `${p.text} (${new Date(p.created).toLocaleString()})`, "post");
   $("noticeForm").hidden = user.role !== "admin";
 }
+
+// Driver alerts for admin, with a notification for each new one
+let newestAlert = null;
+function showAlerts() {
+  const admin = user.role === "admin";
+  $("alertBox").hidden = !admin;
+  if (!admin) return;
+  const alerts = data.posts.filter(p => p.kind === "alert");
+  list("alerts", alerts.slice(0, 5), p => `⚠️ ${p.text} · ${p.author} · ${new Date(p.created).toLocaleTimeString()}`, "post");
+  $("notify").hidden = !("Notification" in window) || Notification.permission !== "default";
+  const top = alerts[0]?.id || 0;
+  if (newestAlert !== null && top > newestAlert) notify(alerts[0]);
+  newestAlert = Math.max(top, newestAlert || 0);
+}
+async function notify(alert) {
+  say(`Driver alert: ${alert.text}`);
+  if (window.Notification?.permission !== "granted") return;
+  const worker = await navigator.serviceWorker?.getRegistration();
+  worker?.showNotification("DaffoRide driver alert", { body: `${alert.text} (${alert.author})` });
+}
+$("notify").onclick = async () => {
+  await navigator.serviceWorker.register("sw.js");
+  await Notification.requestPermission();
+  showAlerts();
+};
+if (window.Notification?.permission === "granted") navigator.serviceWorker?.register("sw.js");
 
 function showPass() {
   $("pass").hidden = user.role !== "student";

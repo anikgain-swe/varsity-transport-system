@@ -32,3 +32,5 @@ button{font-weight:600}input,select{background:#fbfcfe}
 .bus-icon{font-size:30px;line-height:36px;text-align:center}
 .leaflet-marker-icon.bus-icon,.leaflet-tooltip{transition:transform 1s linear}
 .leaflet-zoom-anim .bus-icon,.leaflet-zoom-anim .leaflet-tooltip{transition:transform .25s}
+#buses .alert{flex-basis:100%;color:#b00020}
+#alertBox{margin-top:12px;border:1px solid #f3c2c2;background:#fff6f6;border-radius:10px;padding:10px;font-size:14px}#alertBox h3{margin:0 0 6px;color:#b00020}#alerts{max-height:140px;overflow:auto;margin:0}

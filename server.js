@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS routes(id SERIAL PRIMARY KEY, name TEXT, stops TEXT, 
 CREATE TABLE IF NOT EXISTS profiles(uid TEXT PRIMARY KEY, department TEXT, corridor TEXT);
 CREATE TABLE IF NOT EXISTS posts(id SERIAL PRIMARY KEY, kind TEXT, text TEXT, author TEXT, created BIGINT);
 ALTER TABLE buses ADD COLUMN IF NOT EXISTS speed INTEGER DEFAULT 0;
+ALTER TABLE buses ADD COLUMN IF NOT EXISTS tracker TEXT DEFAULT replace(gen_random_uuid()::text,'-','');
 `;
 
 // "?" placeholders become $1, $2 ... for PostgreSQL
@@ -76,6 +77,24 @@ app.post("/api/login", async (req, res) => {
   await startSession(req, res, user);
 });
 
+// Background GPS from the Traccar Client phone app. The secret tracker ID names the bus.
+app.all(["/api/track", "/api/track/"], express.urlencoded({ extended: false }), async (req, res) => {
+  const q = { ...req.query, ...req.body }, c = q.location?.coords;
+  const tracker = text(q.device_id || q.id || q.deviceid);
+  const lat = Number(c ? c.latitude : q.lat), lng = Number(c ? c.longitude : q.lon);
+  const speed = c ? c.speed * 3.6 : Number(q.speed || 0) * 1.852; // m/s or knots to km/h
+  const bus = tracker && await one("SELECT id FROM buses WHERE tracker=?", tracker);
+  if (!bus) return fail(res, 400, "Unknown tracker ID");
+  const raw = q.location?.timestamp || q.timestamp;
+  const time = Number(raw) ? Number(raw) * (Number(raw) < 1e12 ? 1000 : 1) : Date.parse(raw) || Date.now();
+  // old points saved while the phone had no internet are ignored
+  if (Number.isFinite(lat) && Number.isFinite(lng) && Date.now() - time < 5 * 60e3) {
+    await run("UPDATE buses SET lat=?,lng=?,speed=?,seen=? WHERE id=?", lat, lng, Math.round(Math.max(0, Math.min(150, speed || 0))), Date.now(), bus.id);
+    changed();
+  }
+  res.json({});
+});
+
 // Everything below needs login
 app.use("/api", async (req, res, next) => {
   req.user = await one("SELECT u.uid,u.name,u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>?", sid(req), Date.now());
@@ -104,7 +123,7 @@ app.get("/api/data", async (req, res) => {
     pending: req.user.role === "admin" ? await all("SELECT id,uid,name FROM users WHERE NOT approved ORDER BY id") : [],
     users: req.user.role === "admin" ? await all("SELECT id,uid,name,role FROM users WHERE approved AND role<>'admin' ORDER BY role,name") : [],
     profile: await one("SELECT * FROM profiles WHERE uid=?", req.user.uid) || {},
-    buses: await all("SELECT * FROM buses"),
+    buses: (await all("SELECT * FROM buses ORDER BY id")).map(b => req.user.role === "admin" ? b : { ...b, tracker: undefined }),
     routes: await all("SELECT * FROM routes"),
     // feedback and alerts are private to admin
     posts: await all("SELECT * FROM posts WHERE kind IN ('lost','notice') OR ?='admin' ORDER BY id DESC LIMIT 50", req.user.role)
