@@ -7,7 +7,8 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><b>daffo<span>Ride</span></b><span id="who"></span><button id="manage" hidden>Manage</button><button id="logout" hidden>Log out</button></header>
+<header><b>daffo<span>Ride</span></b><span id="who"></span><button id="bell" hidden>🔔</button><button id="manage" hidden>Manage</button><button id="logout" hidden>Log out</button></header>
+<aside id="alertBox" hidden><h3>Alerts</h3><ul id="alerts"></ul></aside>
 <p id="msg" role="status"></p>
 
 <form id="auth" class="card" hidden>
@@ -32,7 +33,7 @@
     <form data-post="posts"><input type="hidden" name="kind" value="alert"><input name="text" placeholder="Alert to admin" required><button>Send alert</button></form>
   </section>
   <section class="card"><h2>Find a bus</h2><input id="search" type="search" placeholder="Search bus, route or stop"><label><input id="free" type="checkbox"> Free seats only</label><ul id="buses"></ul>
-    <div id="alertBox" hidden><h3>Alerts</h3><button id="notify" class="alt" hidden>Turn on notifications</button><ul id="alerts"></ul></div></section>
+    </section>
   <section id="schedule" class="card"><h2>Routes &amp; schedule</h2><ul id="routes"></ul><button data-print="schedule">Print schedule</button></section>
   <section class="card"><h2>Lost &amp; found / feedback</h2>
     <form data-post="posts">

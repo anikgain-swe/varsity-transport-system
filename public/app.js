@@ -15,7 +15,7 @@ const say = m => { $("msg").textContent = m; };
 function show(loggedIn) {
   $("auth").hidden = loggedIn;
   $("app").hidden = $("logout").hidden = !loggedIn;
-  if (!loggedIn) $("manage").hidden = true;
+  if (!loggedIn) $("manage").hidden = $("bell").hidden = $("alertBox").hidden = true;
 }
 
 const fields = {
@@ -168,16 +168,19 @@ function showNotices() {
   $("noticeForm").hidden = user.role !== "admin";
 }
 
-// Driver alerts for admin, with a notification for each new one
+// Driver alerts for admin: a count on the bell, and a box on the right
 let newestAlert = null;
+const seenAlert = () => Number(localStorage.getItem("seenAlert") || 0);
 function showAlerts() {
   const admin = user.role === "admin";
-  $("alertBox").hidden = !admin;
-  if (!admin) return;
+  $("bell").hidden = !admin;
+  if (!admin) { $("alertBox").hidden = true; return; }
   const alerts = data.posts.filter(p => p.kind === "alert");
   list("alerts", alerts.slice(0, 5), p => `⚠️ ${p.text} · ${p.author} · ${new Date(p.created).toLocaleTimeString()}`, "post");
-  $("notify").hidden = !("Notification" in window) || Notification.permission !== "default";
   const top = alerts[0]?.id || 0;
+  if (!$("alertBox").hidden) localStorage.setItem("seenAlert", top);
+  const unread = alerts.filter(p => p.id > seenAlert()).length;
+  $("bell").textContent = unread ? `🔔 ${unread}` : "🔔";
   if (newestAlert !== null && top > newestAlert) notify(alerts[0]);
   newestAlert = Math.max(top, newestAlert || 0);
 }
@@ -187,10 +190,13 @@ async function notify(alert) {
   const worker = await navigator.serviceWorker?.getRegistration();
   worker?.showNotification("DaffoRide driver alert", { body: `${alert.text} (${alert.author})` });
 }
-$("notify").onclick = async () => {
-  await navigator.serviceWorker.register("sw.js");
-  await Notification.requestPermission();
+$("bell").onclick = async () => {
+  $("alertBox").hidden = !$("alertBox").hidden;
   showAlerts();
+  if (window.Notification?.permission === "default") {
+    await navigator.serviceWorker?.register("sw.js");
+    await Notification.requestPermission();
+  }
 };
 if (window.Notification?.permission === "granted") navigator.serviceWorker?.register("sw.js");
 
