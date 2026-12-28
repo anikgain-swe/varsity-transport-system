@@ -131,6 +131,7 @@ function showView() {
   showRequests();
   document.querySelectorAll("#app > :not(#admin):not(#driver):not(#pass)").forEach(el => { el.hidden = !!page; });
   $("admin").hidden = page !== "admin";
+  $("headline").hidden = !!page || !!$("headline").dataset.empty;
   if (!page) map?.invalidateSize();
 }
 const openPage = name => { page = page === name ? "" : name; say(""); showView(); };
@@ -194,7 +195,8 @@ function showBuses() {
 $("search").oninput = $("free").onchange = () => data && showBuses();
 
 function showNotices() {
-  const news = data.posts.filter(p => p.kind === "notice" || p.kind === "urgent");
+  showHeadline();
+  const news = data.posts.filter(p => p.kind === "notice");
   list("news", news, p => `${p.kind === "urgent" ? "🚨 " : ""}${p.text} (${new Date(p.created).toLocaleString()})`, "post");
   $("noticeForm").hidden = user.role !== "admin";
 }
@@ -208,7 +210,7 @@ function showAlerts() {
   if (bellUser !== user.uid) { bellUser = user.uid; newestAlert = null; }
   $("bell").hidden = false;
   $("alertTitle").textContent = admin ? "Alerts" : "Notices";
-  const alerts = data.posts.filter(p => (admin ? p.kind === "alert" : p.kind === "notice" || p.kind === "urgent"));
+  const alerts = data.posts.filter(p => (admin ? p.kind === "alert" : p.kind === "notice"));
   list("alerts", alerts.slice(0, 5), p => `${admin ? `⚠️ ${p.text} · ${p.author}` : `${p.kind === "urgent" ? "🚨" : "📢"} ${p.text}`} · ${new Date(p.created).toLocaleString()}`, "post");
   const top = alerts[0]?.id || 0;
   if (!$("alertBox").hidden) localStorage.setItem(key, top);
@@ -232,6 +234,16 @@ $("bell").onclick = async () => {
   }
 };
 if (window.Notification?.permission === "granted") navigator.serviceWorker?.register("sw.js");
+
+// Admin's alerts run as a headline for 12 hours
+function showHeadline() {
+  const urgent = data.posts.filter(p => p.kind === "urgent" && Date.now() - p.created < 12 * 3600e3);
+  const line = urgent.map(p => p.text).join("   •   ");
+  $("headline").dataset.empty = line ? "" : "1";
+  $("headline").hidden = !line || page !== "";
+  // only restart the scrolling when the words change
+  if ($("headlineText").textContent !== line) $("headlineText").textContent = line;
+}
 
 function showPass() {
   $("pass").hidden = user.role !== "student";

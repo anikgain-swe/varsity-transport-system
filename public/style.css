@@ -36,3 +36,8 @@ button{font-weight:600}input,select{background:#fbfcfe}
 #alertBox{position:fixed;top:70px;right:12px;width:min(320px,calc(100vw - 24px));z-index:1000;border:1px solid #f3c2c2;background:#fff;border-radius:12px;padding:12px;font-size:14px;box-shadow:0 8px 24px #0003}#alertBox h3{margin:0 0 6px;color:#b00020}#alerts{max-height:260px;overflow:auto;margin:0}
 #near{display:block;width:100%;margin-bottom:8px}#buses small{flex-basis:100%}
 button.danger{background:#b00020;border-color:#b00020}
+#headline{display:flex;align-items:center;gap:12px;background:#b00020;color:#fff;border-radius:10px;padding:10px 12px;font-weight:600}
+#headline b{white-space:nowrap}#headline div{flex:1;overflow:hidden;white-space:nowrap}
+#headline span{display:inline-block;padding-left:100%;animation:ticker 18s linear infinite}
+@keyframes ticker{to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){#headline div{white-space:normal}#headline span{animation:none;padding:0}}
