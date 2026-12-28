@@ -46,6 +46,13 @@ async function load() {
   showBuses();
   showNotices();
   showPass();
+  list("pending", d.pending, s => `${s.name} (${s.uid})`, "student");
+  d.pending.forEach((s, i) => {
+    const ok = document.createElement("button");
+    ok.textContent = "Approve";
+    ok.onclick = () => api("approve/" + s.id, {}).catch(e => say(e.message));
+    $("pending").children[i].append(ok);
+  });
   list("routes", d.routes, r => `${r.name}: ${r.stops} | ${r.times}`, "route");
   list("posts", d.posts.filter(p => p.kind !== "notice"), p => `[${p.kind}] ${p.text} — ${p.author}`, "post");
 
@@ -97,7 +104,7 @@ $("bell").onclick = () => {
 function showPass() {
   $("pass").hidden = user.role !== "student";
   const p = data.profile;
-  $("passCard").textContent = `${user.name}\nID: ${user.uid}\nDepartment: ${p.department || "-"}\nBlood group: ${p.blood || "-"}\nPickup: ${p.corridor || "-"}`;
+  $("passCard").textContent = `${user.name}\nID: ${user.uid}\nDepartment: ${p.department || "-"}\nPickup: ${p.corridor || "-"}`;
 }
 document.querySelectorAll("[data-print]").forEach(button => {
   button.onclick = () => { document.body.dataset.print = button.dataset.print; window.print(); };
@@ -106,8 +113,10 @@ document.querySelectorAll("[data-print]").forEach(button => {
 $("auth").onsubmit = async e => {
   e.preventDefault();
   try {
-    await api(e.submitter?.value || "login", Object.fromEntries(new FormData(e.target)));
-    e.target.reset(); say(""); await load();
+    const result = await api(e.submitter?.value || "login", Object.fromEntries(new FormData(e.target)));
+    e.target.reset();
+    if (result.pending) return say("Registered. Wait for admin approval, then log in.");
+    say(""); await load();
   } catch (err) { say(err.message); }
 };
 

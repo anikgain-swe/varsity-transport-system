@@ -24,7 +24,7 @@
   <div id="map" class="card"></div>
   <section id="notices" class="card" hidden><h2>Notifications</h2><ul id="news"></ul></section>
   <section id="pass" class="card" hidden><h2>Digital bus pass</h2><div id="passCard"></div>
-    <form data-post="profile"><input name="department" placeholder="Department"><input name="blood" placeholder="Blood group"><input name="corridor" placeholder="Pickup area"><button>Save profile</button></form>
+    <form data-post="profile"><input name="department" placeholder="Department"><input name="corridor" placeholder="Pickup area"><button>Save profile</button></form>
     <button data-print="pass">Print / save as PDF</button></section>
   <section id="driver" class="card" hidden>
     <h2>Driver</h2>
@@ -43,6 +43,7 @@
   </section>
   <section id="admin" class="card" hidden>
     <h2>Admin</h2>
+    <h3>Waiting for approval</h3><ul id="pending"></ul>
     <form data-post="posts"><input type="hidden" name="kind" value="notice"><input name="text" placeholder="Notice to everyone" required><button>Send notice</button></form>
     <form data-post="admin/driver"><input name="uid" placeholder="Driver ID" required><input name="name" placeholder="Driver name" required><input name="password" type="password" placeholder="Driver password" required><button>Add driver</button></form>
     <form data-post="admin/bus"><input name="name" placeholder="Bus name" required><input name="route" placeholder="Route name"><input name="driver" placeholder="Driver ID"><input name="capacity" type="number" min="1" placeholder="Capacity" required><button>Add bus</button></form>
