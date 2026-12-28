@@ -13,8 +13,8 @@ async function api(path, body, method = body ? "POST" : "GET") {
 const say = m => { $("msg").textContent = m; };
 function show(loggedIn) {
   $("auth").hidden = loggedIn;
-  $("app").hidden = $("logout").hidden = $("bell").hidden = !loggedIn;
-  if (!loggedIn) $("manage").hidden = true;
+  $("app").hidden = $("logout").hidden = !loggedIn;
+  if (!loggedIn) $("manage").hidden = $("add").hidden = true;
 }
 
 const fields = {
@@ -109,26 +109,25 @@ function showRecords() {
 $("what").onchange = () => data && showRecords();
 
 // Admin sees either the portal or the manage page
-let managing = false;
+let page = ""; // "" is the portal, or "adding" / "admin"
 function showRequests() {
   const count = user.role === "admin" ? data.pending.length : 0;
-  $("manage").textContent = managing ? "Back" : count ? `Manage (${count})` : "Manage";
+  $("manage").textContent = page === "admin" ? "Back" : count ? `Manage (${count})` : "Manage";
 }
 
 function showView() {
-  const admin = user.role === "admin";
-  if (!admin) managing = false;
-  $("manage").hidden = !admin;
+  if (user.role !== "admin") page = "";
+  $("add").hidden = $("manage").hidden = user.role !== "admin";
+  $("add").textContent = page === "adding" ? "Back" : "Add";
   showRequests();
-  document.querySelectorAll("#app > :not(#admin):not(#driver):not(#pass):not(#notices)").forEach(el => { el.hidden = managing; });
-  if (managing) $("notices").hidden = true;
-  $("admin").hidden = !managing;
-  if (!managing) map?.invalidateSize();
+  document.querySelectorAll("#app > :not(#admin):not(#adding):not(#driver):not(#pass)").forEach(el => { el.hidden = !!page; });
+  $("admin").hidden = page !== "admin";
+  $("adding").hidden = page !== "adding";
+  if (!page) map?.invalidateSize();
 }
-$("manage").onclick = () => {
-  managing = !managing;
-  showView();
-};
+const openPage = name => { page = page === name ? "" : name; say(""); showView(); };
+$("manage").onclick = () => openPage("admin");
+$("add").onclick = () => openPage("adding");
 
 function showBuses() {
   const q = $("search").value.toLowerCase();
@@ -150,15 +149,8 @@ $("search").oninput = $("free").onchange = () => data && showBuses();
 function showNotices() {
   const news = data.posts.filter(p => p.kind === "notice");
   list("news", news, p => `${p.text} (${new Date(p.created).toLocaleString()})`, "post");
-  const unread = news.filter(p => p.id > Number(localStorage.getItem("seen") || 0)).length;
-  $("bell").textContent = unread ? `🔔 ${unread}` : "🔔";
+  $("noticeForm").hidden = user.role !== "admin";
 }
-$("bell").onclick = () => {
-  $("notices").hidden = !$("notices").hidden;
-  const newest = data.posts.find(p => p.kind === "notice");
-  if (newest) localStorage.setItem("seen", newest.id);
-  showNotices();
-};
 
 function showPass() {
   $("pass").hidden = user.role !== "student";

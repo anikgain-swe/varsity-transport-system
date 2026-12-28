@@ -18,3 +18,4 @@ li button{padding:4px 10px}
 body[data-print=pass] #pass,body[data-print=schedule] #schedule{display:block!important;box-shadow:none}}
 #msg{position:sticky;top:0;z-index:5;background:#fff}#msg:empty{display:none}
 #admin{grid-column:1/-1;width:100%;max-width:760px;margin:auto}
+#adding{grid-column:1/-1;width:100%;max-width:600px;margin:auto}

@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><b>daffo<span>Ride</span></b><span id="who"></span><button id="bell" hidden>🔔</button><button id="manage" hidden>Manage</button><button id="logout" hidden>Log out</button></header>
+<header><b>daffo<span>Ride</span></b><span id="who"></span><button id="add" hidden>Add</button><button id="manage" hidden>Manage</button><button id="logout" hidden>Log out</button></header>
 <p id="msg" role="status"></p>
 
 <form id="auth" class="card" hidden>
@@ -22,7 +22,6 @@
 <main id="app" hidden>
   <p class="wide">Transport helpline: <a href="tel:+8809612444888">+880 9612-444888</a></p>
   <div id="map" class="card"></div>
-  <section id="notices" class="card" hidden><h2>Notifications</h2><ul id="news"></ul></section>
   <section id="pass" class="card" hidden><h2>Digital bus pass</h2><div id="passCard"></div>
     <form data-post="profile"><input name="department" placeholder="Department"><input name="corridor" placeholder="Pickup area"><button>Save profile</button></form>
     <button data-print="pass">Print / save as PDF</button></section>
@@ -41,6 +40,14 @@
     </form>
     <ul id="posts"></ul>
   </section>
+  <section class="card"><h2>Notices</h2>
+    <form id="noticeForm" hidden data-post="posts"><input type="hidden" name="kind" value="notice"><input name="text" placeholder="Notice to everyone" required><button>Send notice</button></form>
+    <ul id="news"></ul></section>
+  <section id="adding" class="card" hidden><h2>Add driver, bus or route</h2>
+    <form data-post="admin/driver"><input name="uid" placeholder="Driver ID" required><input name="name" placeholder="Driver name" required><input name="password" type="password" placeholder="Driver password" required><button>Add driver</button></form>
+    <form data-post="admin/bus"><input name="name" placeholder="Bus name" required><input name="route" placeholder="Route name"><input name="driver" placeholder="Driver ID"><input name="capacity" type="number" min="1" placeholder="Capacity" required><button>Add bus</button></form>
+    <form data-post="admin/route"><input name="name" placeholder="Route name" required><input name="stops" placeholder="Stops, comma separated"><input name="times" placeholder="Times, e.g. 7:30 AM, 5:30 PM"><button>Add route</button></form>
+  </section>
   <section id="admin" class="card" hidden>
     <h2>Admin</h2>
     <h3>Edit or delete</h3>
@@ -48,10 +55,6 @@
     <ul id="records"></ul>
     <h3>Waiting for approval</h3><ul id="pending"></ul>
 
-    <form data-post="posts"><input type="hidden" name="kind" value="notice"><input name="text" placeholder="Notice to everyone" required><button>Send notice</button></form>
-    <form data-post="admin/driver"><input name="uid" placeholder="Driver ID" required><input name="name" placeholder="Driver name" required><input name="password" type="password" placeholder="Driver password" required><button>Add driver</button></form>
-    <form data-post="admin/bus"><input name="name" placeholder="Bus name" required><input name="route" placeholder="Route name"><input name="driver" placeholder="Driver ID"><input name="capacity" type="number" min="1" placeholder="Capacity" required><button>Add bus</button></form>
-    <form data-post="admin/route"><input name="name" placeholder="Route name" required><input name="stops" placeholder="Stops, comma separated"><input name="times" placeholder="Times, e.g. 7:30 AM, 5:30 PM"><button>Add route</button></form>
   </section>
 </main>
 <script src="/socket.io/socket.io.js"></script>
