@@ -18,3 +18,17 @@ li button{padding:4px 10px}
 body[data-print=pass] #pass,body[data-print=schedule] #schedule{display:block!important;box-shadow:none}}
 #msg{position:sticky;top:0;z-index:5;background:#fff}#msg:empty{display:none}
 #admin{grid-column:1/-1;width:100%;max-width:760px;margin:auto}
+
+/* design */
+body{background:linear-gradient(180deg,#e8f0fb,#f7f9fc 300px);min-height:100vh}
+header{background:linear-gradient(90deg,#062e63,#0a58b8);box-shadow:0 2px 10px #0003;position:relative}
+header button{background:#ffffff22;border-color:#ffffff55}
+main{max-width:1200px;margin:auto}
+.card{border:1px solid #e3eaf4;box-shadow:0 6px 20px #0a458c14}
+h2{margin:0 0 12px;font-size:17px;color:#0a458c}
+button{font-weight:600}input,select{background:#fbfcfe}
+#buses li,#records li,#news li,#posts li{background:#f6f9fd;border:1px solid #e3eaf4;border-radius:10px;padding:10px;margin-bottom:8px;align-items:center;flex-wrap:wrap}
+#news li{border-left:4px solid #ffc107}
+.bus-icon{font-size:30px;line-height:36px;text-align:center}
+.leaflet-marker-icon.bus-icon,.leaflet-tooltip{transition:transform 1s linear}
+.leaflet-zoom-anim .bus-icon,.leaflet-zoom-anim .leaflet-tooltip{transition:transform .25s}

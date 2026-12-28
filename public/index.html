@@ -36,7 +36,7 @@
   <section class="card"><h2>Lost &amp; found / feedback</h2>
     <form data-post="posts">
       <select name="kind"><option value="lost">Lost &amp; found (everyone sees)</option><option value="feedback">Feedback (admin only)</option></select>
-      <input name="text" placeholder="Details (item, bus, seat, phone)" required><select name="rating"><option value="">Rating (feedback only)</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><button>Submit</button>
+      <input name="text" placeholder="Details (item, bus, seat, phone)" required><select name="rating"><option value="">Punctuality (feedback)</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><select name="safety"><option value="">Safety (feedback)</option><option>5</option><option>4</option><option>3</option><option>2</option><option>1</option></select><button>Submit</button>
     </form>
     <ul id="posts"></ul>
   </section>
@@ -50,11 +50,13 @@
     <form data-post="admin/bus"><input name="name" placeholder="Bus name" required><input name="route" placeholder="Route name"><input name="driver" placeholder="Driver ID"><input name="capacity" type="number" min="1" placeholder="Capacity" required><button>Add bus</button></form>
     <form data-post="admin/route"><input name="name" placeholder="Route name" required><input name="stops" placeholder="Stops, comma separated"><input name="times" placeholder="Times, e.g. 7:30 AM, 5:30 PM"><button>Add route</button></form>
     <h3>Edit or delete</h3>
-    <select id="what"><option value="bus">Buses</option><option value="route">Routes</option><option value="user">Drivers and students</option><option value="post">Posts and notices</option></select>
+    <select id="what"><option value="bus">Buses</option><option value="route">Routes</option><option value="driver">Drivers</option><option value="student">Students</option><option value="post">Posts and notices</option></select>
     <ul id="records"></ul>
     <h3>Waiting for approval</h3><ul id="pending"></ul>
 
   </section>
+  <details class="card"><summary>Change password</summary>
+    <form data-post="password"><input name="old" type="password" placeholder="Current password" required><input name="password" type="password" placeholder="New password (8+)" required><button>Change</button></form></details>
 </main>
 <script src="/socket.io/socket.io.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

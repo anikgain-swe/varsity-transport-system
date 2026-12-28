@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS buses(id SERIAL PRIMARY KEY, name TEXT, route TEXT, d
 CREATE TABLE IF NOT EXISTS routes(id SERIAL PRIMARY KEY, name TEXT, stops TEXT, times TEXT);
 CREATE TABLE IF NOT EXISTS profiles(uid TEXT PRIMARY KEY, department TEXT, corridor TEXT);
 CREATE TABLE IF NOT EXISTS posts(id SERIAL PRIMARY KEY, kind TEXT, text TEXT, author TEXT, created BIGINT);
+ALTER TABLE buses ADD COLUMN IF NOT EXISTS speed INTEGER DEFAULT 0;
 `;
 
 // "?" placeholders become $1, $2 ... for PostgreSQL
@@ -87,6 +88,16 @@ app.post("/api/logout", async (req, res) => {
   res.clearCookie("sid").json({});
 });
 
+app.post("/api/password", async (req, res) => {
+  const old = String(req.body?.old || ""), next = String(req.body?.password || "");
+  const user = await one("SELECT * FROM users WHERE uid=?", req.user.uid);
+  if (hash(old, user.pass.split(":")[0]) !== user.pass) return fail(res, 400, "Current password is wrong");
+  if (next.length < 8) return fail(res, 400, "New password needs 8+ characters");
+  await run("UPDATE users SET pass=? WHERE id=?", hash(next), user.id);
+  await run("DELETE FROM sessions WHERE user_id=? AND token<>?", user.id, sid(req));
+  res.json({});
+});
+
 app.get("/api/data", async (req, res) => {
   res.json({
     user: req.user,
@@ -114,7 +125,9 @@ app.post("/api/posts", async (req, res) => {
   if (kind === "alert" && req.user.role !== "driver") return fail(res, 403, "Not allowed");
   if (kind === "notice" && req.user.role !== "admin") return fail(res, 403, "Not allowed");
   const stars = Number(req.body?.rating);
-  if (kind === "feedback" && stars >= 1 && stars <= 5) body = "★".repeat(Math.floor(stars)) + " " + body;
+  const safety = Number(req.body?.safety);
+  const star = n => n >= 1 && n <= 5 ? "★".repeat(Math.floor(n)) : "-";
+  if (kind === "feedback" && (stars || safety)) body = `Time ${star(stars)} | Safety ${star(safety)} | ${body}`;
   await run("INSERT INTO posts(kind,text,author,created) VALUES(?,?,?,?)", kind, body, req.user.name + " (" + req.user.uid + ")", Date.now());
   changed(); res.json({});
 });
@@ -122,8 +135,9 @@ app.post("/api/posts", async (req, res) => {
 app.post("/api/driver", only("driver"), async (req, res) => {
   const bus = await one("SELECT * FROM buses WHERE driver=?", req.user.uid);
   if (!bus) return fail(res, 404, "No bus assigned to you");
-  const { lat, lng, seats, stop } = req.body || {};
+  const { lat, lng, seats, stop, speed } = req.body || {};
   if (Number.isFinite(lat) && Number.isFinite(lng)) await run("UPDATE buses SET lat=?,lng=?,seen=? WHERE id=?", lat, lng, Date.now(), bus.id);
+  if (Number.isFinite(speed)) await run("UPDATE buses SET speed=? WHERE id=?", Math.round(Math.max(0, Math.min(150, speed))), bus.id);
   if (Number.isInteger(seats)) await run("UPDATE buses SET seats=? WHERE id=?", Math.max(0, Math.min(bus.capacity, seats)), bus.id);
   if (stop) await run("UPDATE buses SET seen=NULL WHERE id=?", bus.id);
   changed(); res.json({});

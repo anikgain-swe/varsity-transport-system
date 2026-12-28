@@ -1,4 +1,5 @@
 const $ = id => document.getElementById(id);
+const pins = {};
 let map, markers, user, data, watch;
 
 async function api(path, body, method = body ? "POST" : "GET") {
@@ -87,24 +88,32 @@ async function load() {
     markers = L.layerGroup().addTo(map);
   }
   map.invalidateSize();
-  markers.clearLayers();
+  for (const id in pins) {
+    if (!d.buses.some(b => b.id == id && live(b))) { pins[id].remove(); delete pins[id]; }
+  }
   d.buses.filter(live).forEach(b => {
     const label = document.createElement("span");
-    label.textContent = b.name;
-    L.circleMarker([b.lat, b.lng], { radius: 9 }).bindTooltip(label, { permanent: true }).addTo(markers);
+    label.textContent = `${b.name} · ${b.speed || 0} km/h · ${b.seats} seats`;
+    if (pins[b.id]) {
+      pins[b.id].setLatLng([b.lat, b.lng]).setTooltipContent(label);
+    } else {
+      const icon = L.divIcon({ html: "🚌", className: "bus-icon", iconSize: [36, 36] });
+      pins[b.id] = L.marker([b.lat, b.lng], { icon }).bindTooltip(label, { permanent: true, direction: "top", offset: [0, -16] }).addTo(markers);
+    }
   });
 }
 
 function showRecords() {
   const type = $("what").value;
-  const items = { bus: data.buses, route: data.routes, user: data.users, post: data.posts }[type];
+  const items = { bus: data.buses, route: data.routes, driver: data.users.filter(u => u.role === "driver"), student: data.users.filter(u => u.role === "student"), post: data.posts }[type];
   const label = {
     bus: b => `${b.name} · ${b.route || "no route"} · driver: ${b.driver || "none"}`,
     route: r => `${r.name}: ${r.stops}`,
-    user: u => `${u.role}: ${u.name} (${u.uid})`,
+    driver: u => `${u.name} (${u.uid})`,
+    student: u => `${u.name} (${u.uid})`,
     post: p => `[${p.kind}] ${p.text}`
   }[type];
-  list("records", items, label, type);
+  list("records", items, label, type === "driver" || type === "student" ? "user" : type);
 }
 $("what").onchange = () => data && showRecords();
 
@@ -132,7 +141,7 @@ function showBuses() {
     const stops = data.routes.find(r => r.name === b.route)?.stops || "";
     return `${b.name} ${b.route} ${stops}`.toLowerCase().includes(q) && (!$("free").checked || b.seats > 0);
   });
-  list("buses", found, b => `${b.name} · ${b.route || "no route"} · ${b.seats}/${b.capacity} seats free · ${live(b) ? "🟢 live" : "offline"}`, "bus");
+  list("buses", found, b => `${b.name} · ${b.route || "no route"} · ${b.seats}/${b.capacity} seats free · ${b.seats === 0 ? "Full" : b.seats <= b.capacity / 4 ? "Crowded" : "Available"} · ${live(b) ? `🟢 ${b.speed || 0} km/h` : "offline"}`, "bus");
   found.forEach((b, i) => {
     if (!live(b)) return;
     const track = document.createElement("button");
@@ -178,7 +187,7 @@ document.querySelectorAll("form[data-post]").forEach(form => {
   };
 });
 
-let heartbeat, position, wakeLock;
+let movedAt = 0, sentAt = 0, heartbeat, position, wakeLock;
 
 // Keeps the screen on while the driver is sharing
 async function keepAwake() {
@@ -201,6 +210,8 @@ function stopGps() {
 // Sends the last known position again, so a standing bus stays live
 async function sendPosition() {
   if (!position) return;
+  if (Date.now() - movedAt > 10000) position.speed = 0;
+  sentAt = Date.now();
   try {
     await api("driver", position);
     say("Location shared at " + new Date().toLocaleTimeString());
@@ -215,8 +226,12 @@ $("gps").onclick = () => {
   keepAwake();
   watch = navigator.geolocation.watchPosition(p => {
     const first = !position;
-    position = { lat: p.coords.latitude, lng: p.coords.longitude };
-    if (first) sendPosition();
+    const next = { lat: p.coords.latitude, lng: p.coords.longitude };
+    let speed = p.coords.speed;
+    if (speed === null && position) speed = L.latLng(position).distanceTo(next) / Math.max(1, (p.timestamp - movedAt) / 1000);
+    movedAt = p.timestamp;
+    position = { ...next, speed: (speed || 0) * 3.6 };
+    if (first || Date.now() - sentAt > 4000) sendPosition();
   }, err => {
     if (err.code === 1) stopGps();
     say(err.code === 1 ? "Location permission is blocked. Allow it in browser settings." : "Location not found yet: " + err.message);
