@@ -1,44 +1,46 @@
+:root{--navy:#0b1f4d;--blue:#2456e6;--amber:#ffb703;--ink:#14213d;--line:#e4e9f2;--soft:#f5f7fc}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;font:15px system-ui,sans-serif;background:#f2f5f9;color:#132238}
-header{display:flex;gap:12px;align-items:center;padding:12px 16px;background:#0a458c;color:#fff}
-header b{font-size:22px;margin-right:auto}header b span{color:#ffc107}
-main{display:grid;gap:12px;padding:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
-.card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 4px #0002}
-#map{grid-column:1/-1;height:360px;z-index:0}
-#auth{max-width:360px;margin:40px auto}
+body{margin:0;font:15px/1.5 "Inter",system-ui,sans-serif;background:#eef2f9;color:var(--ink);min-height:100vh}
+header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:14px 20px 56px;background:linear-gradient(120deg,var(--navy),var(--blue));color:#fff}
+header b{font-size:24px;margin-right:auto;letter-spacing:-.5px}header b span{color:var(--amber)}
+header button{background:#ffffff1f;border-color:#ffffff40;border-radius:99px;padding:8px 14px}
+main{display:grid;gap:16px;padding:0 16px 32px;max-width:1200px;margin:-42px auto 0;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));align-items:start}
+.card{background:#fff;border-radius:18px;padding:18px;box-shadow:0 8px 28px #0b1f4d14;min-width:0}
+.wide,#map,#admin{grid-column:1/-1}.wide{margin:0}
+.help{background:#fff;border-radius:99px;padding:8px 18px;justify-self:start;box-shadow:0 4px 14px #0b1f4d1a}.help a{color:var(--blue);font-weight:700;margin-left:6px}
+#map{height:420px;z-index:0;padding:0;border:5px solid #fff}
+h2{margin:0 0 12px;font-size:17px}h3{margin:22px 0 8px;font-size:15px;color:var(--blue);border-top:1px solid var(--line);padding-top:14px}
 form{display:grid;gap:8px;margin-bottom:12px}
-input,select,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #c5cfdd}
-button{background:#0a458c;color:#fff;cursor:pointer}button.alt{background:#fff;color:#0a458c}
-ul{padding:0;list-style:none}li{padding:8px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
-#msg{text-align:center;color:#b00020}
-.wide{grid-column:1/-1;margin:0}
-#passCard{white-space:pre-line;border:2px solid #0a458c;border-left:10px solid #ffc107;border-radius:10px;padding:14px;margin-bottom:12px;font-weight:600}
-li button{padding:4px 10px}
-@media print{header,#msg,.wide,.card,form,button{display:none!important}
-body[data-print=pass] #pass,body[data-print=schedule] #schedule{display:block!important;box-shadow:none}}
-#msg{position:sticky;top:0;z-index:5;background:#fff}#msg:empty{display:none}
-#admin{grid-column:1/-1;width:100%;max-width:760px;margin:auto}
-
-/* design */
-body{background:linear-gradient(180deg,#e8f0fb,#f7f9fc 300px);min-height:100vh}
-header{background:linear-gradient(90deg,#062e63,#0a58b8);box-shadow:0 2px 10px #0003;position:relative}
-header button{background:#ffffff22;border-color:#ffffff55}
-main{max-width:1200px;margin:auto}
-.card{border:1px solid #e3eaf4;box-shadow:0 6px 20px #0a458c14}
-h2{margin:0 0 12px;font-size:17px;color:#0a458c}
-button{font-weight:600}input,select{background:#fbfcfe}
-#buses li,#records li,#news li,#posts li{background:#f6f9fd;border:1px solid #e3eaf4;border-radius:10px;padding:10px;margin-bottom:8px;align-items:center;flex-wrap:wrap}
-#news li{border-left:4px solid #ffc107}
-.bus-icon{font-size:30px;line-height:36px;text-align:center}
-.leaflet-marker-icon.bus-icon,.leaflet-tooltip{transition:transform 1s linear}
-.leaflet-zoom-anim .bus-icon,.leaflet-zoom-anim .leaflet-tooltip{transition:transform .25s}
-#buses .alert{flex-basis:100%;color:#b00020}
-#alertBox{position:fixed;top:70px;right:12px;width:min(320px,calc(100vw - 24px));z-index:1000;border:1px solid #f3c2c2;background:#fff;border-radius:12px;padding:12px;font-size:14px;box-shadow:0 8px 24px #0003}#alertBox h3{margin:0 0 6px;color:#b00020}#alerts{max-height:260px;overflow:auto;margin:0}
-#near{display:block;width:100%;margin-bottom:8px}#buses small{flex-basis:100%}
-button.danger{background:#b00020;border-color:#b00020}
-#headline{display:flex;align-items:center;gap:12px;background:#b00020;color:#fff;border-radius:10px;padding:10px 12px;font-weight:600}
+input,select,button{font:inherit;padding:11px 14px;border-radius:12px;border:1px solid var(--line);max-width:100%}
+input,select{background:var(--soft);color:var(--ink)}input:focus,select:focus,button:focus-visible{outline:3px solid #2456e655}
+input[type=checkbox]{margin-right:6px}
+button{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600;cursor:pointer}button:hover{filter:brightness(1.08)}
+button.alt{background:#fff;color:var(--blue);border-color:#c9d5f5}
+ul{padding:0;margin:8px 0;list-style:none}
+li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px;overflow-wrap:anywhere}
+li button{padding:5px 12px;border-radius:99px;font-size:13px}
+#buses small,#buses .alert{flex-basis:100%}#buses .alert{color:#c1121f}
+#near{display:block;width:100%;margin-bottom:8px}#search{width:100%;margin-bottom:6px}
+#news li{border-left:4px solid var(--amber)}
+#auth{max-width:380px;margin:-30px auto 30px}
+#msg{position:sticky;top:8px;z-index:1100;width:fit-content;max-width:90%;margin:8px auto;padding:8px 16px;background:var(--ink);color:#fff;border-radius:99px}#msg:empty{display:none}
+#auth~main{margin-top:0}
+#passCard{white-space:pre-line;background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;border-radius:16px;padding:18px;font-weight:600;border-bottom:6px solid var(--amber)}
+#qr{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px;background:#fff;overflow-wrap:anywhere;text-align:center}
+#reader{max-width:360px;margin:8px auto}
+#admin{width:100%;max-width:780px;margin:auto}
+#editor{height:300px;border-radius:14px;margin-bottom:8px;z-index:0}
+#headline{display:flex;align-items:center;gap:12px;background:#c1121f;color:#fff;border-radius:14px;padding:12px 16px;font-weight:600}
 #headline b{white-space:nowrap}#headline div{flex:1;overflow:hidden;white-space:nowrap}
 #headline span{display:inline-block;padding-left:100%;animation:ticker 18s linear infinite}
 @keyframes ticker{to{transform:translateX(-100%)}}
-@media (prefers-reduced-motion:reduce){#headline div{white-space:normal}#headline span{animation:none;padding:0}}
-#editor{height:300px;border-radius:10px;margin-bottom:8px;z-index:0}
+#noticeForm .danger{background:#c1121f;border-color:#c1121f}
+#alertBox{position:fixed;top:70px;right:12px;width:min(340px,calc(100vw - 24px));z-index:1000;background:#fff;border-radius:18px;padding:14px;box-shadow:0 16px 40px #0003}
+#alertBox h3{margin:0 0 6px;border:0;padding:0}#alerts{max-height:300px;overflow:auto}
+.bus-icon{font-size:30px;line-height:36px;text-align:center}
+.leaflet-marker-icon.bus-icon{transition:transform 1s linear}.leaflet-zoom-anim .bus-icon{transition:transform .25s}
+@media(max-width:600px){#map{height:300px}main{padding:0 10px 24px}}
+@media(prefers-reduced-motion:reduce){#headline div{white-space:normal}#headline span{animation:none;padding:0}}
+@media print{header,#msg,.wide,.card,form,button,#alertBox{display:none!important}
+body[data-print=pass] #pass,body[data-print=schedule] #schedule{display:block!important;box-shadow:none}
+#passCard{-webkit-print-color-adjust:exact;print-color-adjust:exact}}

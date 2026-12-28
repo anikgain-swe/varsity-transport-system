@@ -21,14 +21,17 @@
 </form>
 
 <main id="app" hidden>
-  <p class="wide">Transport helpline: <a href="tel:+8809612444888">+880 9612-444888</a></p>
+  <p class="wide help">📞 Transport helpline <a id="helpline"></a></p>
   <div id="headline" class="wide" hidden><b>🚨 ALERT</b><div><span id="headlineText"></span></div></div>
   <div id="map" class="card"></div>
-  <section id="pass" class="card" hidden><h2>Digital bus pass</h2><div id="passCard"></div>
+  <section id="pass" class="card" hidden><h2>Digital bus pass</h2><div id="passCard"></div><div id="qr"></div>
     <form data-post="profile"><input name="department" placeholder="Department"><input name="corridor" placeholder="Pickup area"><button>Save profile</button></form>
     <button data-print="pass">Print / save as PDF</button></section>
   <section id="driver" class="card" hidden>
     <h2>Driver</h2>
+    <button id="trip">Start trip</button> <button id="scan" class="alt">📷 Scan QR pass</button>
+    <p id="tripInfo"></p><div id="reader"></div>
+    <form id="manual"><input name="code" placeholder="Or type the pass code"><button class="alt">Check pass</button></form>
     <button id="gps">Start sharing location</button>
     <form data-post="driver"><input name="seats" type="number" min="0" placeholder="Free seats" required><button>Update seats</button></form>
     <form data-post="posts"><input type="hidden" name="kind" value="alert"><input name="text" placeholder="Alert to admin" required><button>Send alert</button></form>
@@ -57,6 +60,9 @@
     <p>Click the map to add stops in order, then save.</p>
     <div id="editor"></div>
     <button id="undoStop" class="alt">Remove last stop</button> <button id="saveStops">Save stops</button>
+    <h3>Helpline number</h3>
+    <form id="helpForm"><input name="phone" type="tel" required><button>Save number</button></form>
+    <h3>Trip report</h3><p id="summary"></p><ul id="trips"></ul><button id="csv" class="alt">Download report (CSV)</button>
     <h3>Edit or delete</h3>
     <select id="what"><option value="bus">Buses</option><option value="route">Routes</option><option value="driver">Drivers</option><option value="student">Students</option><option value="post">Posts and notices</option></select>
     <ul id="records"></ul>
@@ -68,6 +74,8 @@
 </main>
 <script src="/socket.io/socket.io.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -69,6 +69,7 @@ async function load() {
   showBuses();
   showNotices();
   showPass();
+  showExtras();
   showAlerts();
   showRecords();
   showView();
@@ -323,6 +324,72 @@ function showHeadline() {
   // only restart the scrolling when the words change
   if ($("headlineText").textContent !== line) $("headlineText").textContent = line;
 }
+
+const when = t => t ? new Date(t).toLocaleString() : "running";
+let shownCode, scanner;
+function showExtras() {
+  $("helpline").textContent = data.helpline;
+  $("helpline").href = "tel:" + data.helpline.replace(/[^0-9+]/g, "");
+  if (data.code && data.code !== shownCode && window.QRCode) {
+    $("qr").replaceChildren();
+    new QRCode($("qr"), { text: data.code, width: 180, height: 180 });
+    const code = document.createElement("small");
+    code.textContent = "Code: " + data.code;
+    $("qr").append(code);
+    shownCode = data.code;
+  }
+  if (user.role === "driver") {
+    const open = data.trips.find(t => !t.ended);
+    $("trip").textContent = open ? "End trip" : "Start trip";
+    $("tripInfo").textContent = open ? `${open.bus}: ${open.boarded} students on board` : "No trip running";
+  }
+  if (user.role !== "admin") return;
+  const today = new Date().toDateString();
+  const trips = data.trips.filter(t => new Date(Number(t.started)).toDateString() === today);
+  const posts = kind => data.posts.filter(p => p.kind === kind && new Date(p.created).toDateString() === today).length;
+  $("summary").textContent = `Today: ${trips.length} trips · ${trips.reduce((n, t) => n + Number(t.boarded), 0)} boardings · ${posts("alert")} alerts · ${posts("feedback")} feedback`;
+  $("trips").replaceChildren(...data.trips.slice(0, 10).map(t => {
+    const li = document.createElement("li");
+    li.textContent = `${t.bus} · ${t.driver} · ${when(t.started)} → ${when(t.ended)} · ${t.boarded} students`;
+    return li;
+  }));
+}
+$("trip").onclick = () => api("trip", {}).catch(e => say(e.message));
+async function board(code) {
+  try { const s = await api("board", { code }); say(`✅ ${s.name} (${s.uid}) boarded`); }
+  catch (e) { say("❌ " + e.message); }
+}
+$("manual").onsubmit = e => { e.preventDefault(); board(e.target.code.value.trim()); e.target.reset(); };
+async function stopScan() {
+  const running = scanner;
+  scanner = null;
+  $("scan").textContent = "📷 Scan QR pass";
+  if (running) await running.stop().catch(() => {});
+}
+$("scan").onclick = async () => {
+  if (scanner) return stopScan();
+  if (!window.Html5Qrcode) return say("Scanner could not load. Type the code instead.");
+  let last = "";
+  scanner = new Html5Qrcode("reader");
+  $("scan").textContent = "Close camera";
+  try {
+    await scanner.start({ facingMode: "environment" }, { fps: 5, qrbox: 200 }, code => {
+      if (code !== last) { last = code; board(code); }
+    });
+  } catch { scanner = null; $("scan").textContent = "📷 Scan QR pass"; say("Camera permission is needed"); }
+};
+$("helpForm").onsubmit = e => {
+  e.preventDefault();
+  api("helpline", { phone: e.target.phone.value }, "PUT").then(() => { e.target.reset(); say("Number saved"); }).catch(err => say(err.message));
+};
+$("csv").onclick = () => {
+  const cell = v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+  const rows = [["Bus", "Driver", "Started", "Ended", "Students"], ...data.trips.map(t => [t.bus, t.driver, when(t.started), when(t.ended), t.boarded])];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(",")).join("\n")], { type: "text/csv" }));
+  a.download = "trip-report.csv";
+  a.click();
+};
 
 function showPass() {
   $("pass").hidden = user.role !== "student";

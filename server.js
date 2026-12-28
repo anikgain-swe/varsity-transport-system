@@ -22,6 +22,10 @@ CREATE TABLE IF NOT EXISTS posts(id SERIAL PRIMARY KEY, kind TEXT, text TEXT, au
 ALTER TABLE buses ADD COLUMN IF NOT EXISTS speed INTEGER DEFAULT 0;
 ALTER TABLE buses ADD COLUMN IF NOT EXISTS tracker TEXT DEFAULT replace(gen_random_uuid()::text,'-','');
 ALTER TABLE routes ADD COLUMN IF NOT EXISTS points TEXT DEFAULT '[]';
+CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS passes(uid TEXT PRIMARY KEY, code TEXT UNIQUE DEFAULT replace(gen_random_uuid()::text,'-',''));
+CREATE TABLE IF NOT EXISTS trips(id SERIAL PRIMARY KEY, bus_id INTEGER, bus TEXT, driver TEXT, started BIGINT, ended BIGINT);
+CREATE TABLE IF NOT EXISTS boardings(trip INTEGER, uid TEXT, at BIGINT, PRIMARY KEY(trip, uid));
 `;
 
 // "?" placeholders become $1, $2 ... for PostgreSQL
@@ -118,9 +122,46 @@ app.post("/api/password", async (req, res) => {
   res.json({});
 });
 
+const tripSql = "SELECT t.*, (SELECT COUNT(*) FROM boardings b WHERE b.trip=t.id) AS boarded FROM trips t ";
+
+app.post("/api/trip", only("driver"), async (req, res) => {
+  const bus = await one("SELECT * FROM buses WHERE driver=?", req.user.uid);
+  if (!bus) return fail(res, 404, "No bus assigned to you");
+  const open = await one("SELECT id FROM trips WHERE driver=? AND ended IS NULL", req.user.uid);
+  if (open) await run("UPDATE trips SET ended=? WHERE id=?", Date.now(), open.id);
+  else await run("INSERT INTO trips(bus_id,bus,driver,started) VALUES(?,?,?,?)", bus.id, bus.name, req.user.uid, Date.now());
+  await run("UPDATE buses SET seats=capacity WHERE id=?", bus.id);
+  changed(); res.json({});
+});
+
+// Driver scans a student's QR pass
+app.post("/api/board", only("driver"), async (req, res) => {
+  const trip = await one("SELECT * FROM trips WHERE driver=? AND ended IS NULL", req.user.uid);
+  if (!trip) return fail(res, 400, "Start a trip first");
+  const student = await one("SELECT u.uid,u.name FROM passes p JOIN users u ON u.uid=p.uid WHERE p.code=? AND u.approved AND u.role='student'", text(req.body?.code));
+  if (!student) return fail(res, 400, "Invalid pass");
+  const added = await one("INSERT INTO boardings VALUES(?,?,?) ON CONFLICT DO NOTHING RETURNING uid", trip.id, student.uid, Date.now());
+  if (!added) return fail(res, 400, student.name + " is already on this trip");
+  await run("UPDATE buses SET seats=GREATEST(seats-1,0) WHERE id=?", trip.bus_id);
+  changed(); res.json({ name: student.name, uid: student.uid });
+});
+
+app.put("/api/helpline", only("admin"), async (req, res) => {
+  const phone = text(req.body?.phone);
+  if (!/^[0-9+ -]{5,20}$/.test(phone)) return fail(res, 400, "Enter a valid phone number");
+  await run("INSERT INTO settings VALUES('helpline',?) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value", phone);
+  changed(); res.json({});
+});
+
 app.get("/api/data", async (req, res) => {
+  const { uid, role } = req.user;
+  if (role === "student") await run("INSERT INTO passes(uid) VALUES(?) ON CONFLICT DO NOTHING", uid);
   res.json({
     user: req.user,
+    helpline: (await one("SELECT value FROM settings WHERE key='helpline'"))?.value || "+880 9612-444888",
+    code: role === "student" ? (await one("SELECT code FROM passes WHERE uid=?", uid)).code : null,
+    trips: role === "admin" ? await all(tripSql + "ORDER BY id DESC LIMIT 100")
+      : role === "driver" ? await all(tripSql + "WHERE driver=? ORDER BY id DESC LIMIT 5", uid) : [],
     pending: req.user.role === "admin" ? await all("SELECT id,uid,name FROM users WHERE NOT approved ORDER BY id") : [],
     users: req.user.role === "admin" ? await all("SELECT id,uid,name,role FROM users WHERE approved AND role<>'admin' ORDER BY role,name") : [],
     profile: await one("SELECT * FROM profiles WHERE uid=?", req.user.uid) || {},
