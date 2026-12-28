@@ -110,17 +110,25 @@ $("what").onchange = () => data && showRecords();
 
 // Admin sees either the portal or the manage page
 let managing = false;
+function showRequests() {
+  const count = user.role === "admin" ? data.pending.length : 0;
+  $("manage").textContent = managing ? "Back" : count ? `Manage (${count})` : "Manage";
+}
+
 function showView() {
   const admin = user.role === "admin";
   if (!admin) managing = false;
   $("manage").hidden = !admin;
-  $("manage").textContent = managing ? "Back" : "Manage";
+  showRequests();
   document.querySelectorAll("#app > :not(#admin):not(#driver):not(#pass):not(#notices)").forEach(el => { el.hidden = managing; });
   if (managing) $("notices").hidden = true;
   $("admin").hidden = !managing;
   if (!managing) map?.invalidateSize();
 }
-$("manage").onclick = () => { managing = !managing; showView(); };
+$("manage").onclick = () => {
+  managing = !managing;
+  showView();
+};
 
 function showBuses() {
   const q = $("search").value.toLowerCase();
