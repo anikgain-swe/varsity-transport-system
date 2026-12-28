@@ -80,7 +80,7 @@ async function load() {
     $("pending").children[i].append(ok);
   });
   list("routes", d.routes, r => `${r.name}: ${r.stops} | ${r.times}`, "route");
-  list("posts", d.posts.filter(p => p.kind !== "notice" && p.kind !== "alert"), p => `[${p.kind}] ${p.text} — ${p.author}`, "post");
+  list("posts", d.posts.filter(p => p.kind === "lost" || p.kind === "feedback"), p => `[${p.kind}] ${p.text} — ${p.author}`, "post");
 
   if (!window.L) return;
   if (!map) {
@@ -194,32 +194,34 @@ function showBuses() {
 $("search").oninput = $("free").onchange = () => data && showBuses();
 
 function showNotices() {
-  const news = data.posts.filter(p => p.kind === "notice");
-  list("news", news, p => `${p.text} (${new Date(p.created).toLocaleString()})`, "post");
+  const news = data.posts.filter(p => p.kind === "notice" || p.kind === "urgent");
+  list("news", news, p => `${p.kind === "urgent" ? "🚨 " : ""}${p.text} (${new Date(p.created).toLocaleString()})`, "post");
   $("noticeForm").hidden = user.role !== "admin";
 }
 
 // Driver alerts for admin: a count on the bell, and a box on the right
-let newestAlert = null;
-const seenAlert = () => Number(localStorage.getItem("seenAlert") || 0);
+// Admin's bell counts driver alerts; everyone else's bell counts admin notices
+let newestAlert = null, bellUser = "";
 function showAlerts() {
   const admin = user.role === "admin";
-  $("bell").hidden = !admin;
-  if (!admin) { $("alertBox").hidden = true; return; }
-  const alerts = data.posts.filter(p => p.kind === "alert");
-  list("alerts", alerts.slice(0, 5), p => `⚠️ ${p.text} · ${p.author} · ${new Date(p.created).toLocaleTimeString()}`, "post");
+  const key = "seen:" + user.uid;
+  if (bellUser !== user.uid) { bellUser = user.uid; newestAlert = null; }
+  $("bell").hidden = false;
+  $("alertTitle").textContent = admin ? "Alerts" : "Notices";
+  const alerts = data.posts.filter(p => (admin ? p.kind === "alert" : p.kind === "notice" || p.kind === "urgent"));
+  list("alerts", alerts.slice(0, 5), p => `${admin ? `⚠️ ${p.text} · ${p.author}` : `${p.kind === "urgent" ? "🚨" : "📢"} ${p.text}`} · ${new Date(p.created).toLocaleString()}`, "post");
   const top = alerts[0]?.id || 0;
-  if (!$("alertBox").hidden) localStorage.setItem("seenAlert", top);
-  const unread = alerts.filter(p => p.id > seenAlert()).length;
+  if (!$("alertBox").hidden) localStorage.setItem(key, top);
+  const unread = alerts.filter(p => p.id > Number(localStorage.getItem(key) || 0)).length;
   $("bell").textContent = unread ? `🔔 ${unread}` : "🔔";
   if (newestAlert !== null && top > newestAlert) notify(alerts[0]);
   newestAlert = Math.max(top, newestAlert || 0);
 }
 async function notify(alert) {
-  say(`Driver alert: ${alert.text}`);
+  const title = user.role === "admin" ? "DaffoRide driver alert" : alert.kind === "urgent" ? "DaffoRide ALERT" : "DaffoRide notice";
   if (window.Notification?.permission !== "granted") return;
   const worker = await navigator.serviceWorker?.getRegistration();
-  worker?.showNotification("DaffoRide driver alert", { body: `${alert.text} (${alert.author})` });
+  worker?.showNotification(title, { body: alert.text });
 }
 $("bell").onclick = async () => {
   $("alertBox").hidden = !$("alertBox").hidden;
@@ -253,7 +255,8 @@ $("auth").onsubmit = async e => {
 document.querySelectorAll("form[data-post]").forEach(form => {
   form.onsubmit = async e => {
     e.preventDefault();
-    const body = Object.fromEntries(new FormData(form));
+    const body = Object.fromEntries(new FormData(form, e.submitter));
+    if (e.submitter?.name) body[e.submitter.name] = e.submitter.value;
     if (body.seats) body.seats = Number(body.seats);
     try { await api(form.dataset.post, body); form.reset(); say("Saved"); }
     catch (err) { say(err.message); }

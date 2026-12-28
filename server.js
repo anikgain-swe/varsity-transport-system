@@ -126,7 +126,7 @@ app.get("/api/data", async (req, res) => {
     buses: (await all("SELECT * FROM buses ORDER BY id")).map(b => req.user.role === "admin" ? b : { ...b, tracker: undefined }),
     routes: await all("SELECT * FROM routes"),
     // feedback and alerts are private to admin
-    posts: await all("SELECT * FROM posts WHERE kind IN ('lost','notice') OR ?='admin' ORDER BY id DESC LIMIT 50", req.user.role)
+    posts: await all("SELECT * FROM posts WHERE kind IN ('lost','notice','urgent') OR ?='admin' ORDER BY id DESC LIMIT 50", req.user.role)
       .then(rows => rows.map(p => req.user.role === "admin" ? p : { ...p, author: p.author.replace(/ \([^()]*\)$/, "") }))
   });
 });
@@ -140,9 +140,9 @@ app.post("/api/profile", async (req, res) => {
 app.post("/api/posts", async (req, res) => {
   const kind = text(req.body?.kind);
   let body = text(req.body?.text);
-  if (!["lost", "feedback", "alert", "notice"].includes(kind) || !body) return fail(res, 400, "Write something first");
+  if (!["lost", "feedback", "alert", "notice", "urgent"].includes(kind) || !body) return fail(res, 400, "Write something first");
   if (kind === "alert" && req.user.role !== "driver") return fail(res, 403, "Not allowed");
-  if (kind === "notice" && req.user.role !== "admin") return fail(res, 403, "Not allowed");
+  if (["notice", "urgent"].includes(kind) && req.user.role !== "admin") return fail(res, 403, "Not allowed");
   const stars = Number(req.body?.rating);
   const safety = Number(req.body?.safety);
   const star = n => n >= 1 && n <= 5 ? "★".repeat(Math.floor(n)) : "-";
