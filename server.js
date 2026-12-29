@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS passes(uid TEXT PRIMARY KEY, code TEXT UNIQUE DEFAULT replace(gen_random_uuid()::text,'-',''));
 CREATE TABLE IF NOT EXISTS trips(id SERIAL PRIMARY KEY, bus_id INTEGER, bus TEXT, driver TEXT, started BIGINT, ended BIGINT);
 CREATE TABLE IF NOT EXISTS boardings(trip INTEGER, uid TEXT, at BIGINT, PRIMARY KEY(trip, uid));
+ALTER TABLE routes ADD COLUMN IF NOT EXISTS path TEXT DEFAULT '[]';
 `;
 
 // "?" placeholders become $1, $2 ... for PostgreSQL
@@ -249,14 +250,27 @@ app.put("/api/admin/:type/:id", only("admin"), async (req, res) => {
   changed(); res.json({});
 });
 
+// Road line through the stops, from an OSRM routing server ([] if it fails)
+async function roadPath(points) {
+  if (points.length < 2) return [];
+  const base = process.env.ROUTER_URL || "https://router.project-osrm.org";
+  const coords = points.map(p => `${p.lng},${p.lat}`).join(";");
+  try {
+    const res = await fetch(`${base}/route/v1/driving/${coords}?overview=full&geometries=geojson`, { headers: { "User-Agent": "DaffoRide" }, signal: AbortSignal.timeout(8000) });
+    const data = await res.json();
+    return data.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+  } catch { return []; }
+}
+
 // Stops placed on the map, in order: [{ name, lat, lng }]
 app.put("/api/points/:id", only("admin"), async (req, res) => {
   const list = req.body?.points;
   const ok = Array.isArray(list) && list.length <= 60 && list.every(p => p && text(p.name) && Number.isFinite(p.lat) && Number.isFinite(p.lng));
   if (!ok) return fail(res, 400, "Invalid stops");
   const points = list.map(p => ({ name: text(p.name).slice(0, 60), lat: p.lat, lng: p.lng }));
-  await run("UPDATE routes SET points=?,stops=? WHERE id=?", JSON.stringify(points), points.map(p => p.name).join(", "), Number(req.params.id));
-  changed(); res.json({});
+  const path = await roadPath(points);
+  await run("UPDATE routes SET points=?,stops=?,path=? WHERE id=?", JSON.stringify(points), points.map(p => p.name).join(", "), JSON.stringify(path), Number(req.params.id));
+  changed(); res.json({ road: path.length > 0 });
 });
 
 app.delete("/api/admin/:type/:id", only("admin"), async (req, res) => {

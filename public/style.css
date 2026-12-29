@@ -44,3 +44,4 @@ li button{padding:5px 12px;border-radius:99px;font-size:13px}
 @media print{header,#msg,.wide,.card,form,button,#alertBox{display:none!important}
 body[data-print=pass] #pass,body[data-print=schedule] #schedule{display:block!important;box-shadow:none}
 #passCard{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+#result{white-space:pre-line;text-align:center;font-size:20px;font-weight:700;color:#fff;border-radius:16px;padding:18px;margin:10px 0}#result.ok{background:#12853f}#result.warn{background:#b76e00}#result.bad{background:#c1121f}

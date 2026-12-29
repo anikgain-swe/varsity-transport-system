@@ -4,7 +4,7 @@ let map, markers, user, data, watch;
 
 async function api(path, body, method = body ? "POST" : "GET") {
   const res = await fetch("/api/" + path, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
-  const data = await res.json();
+  const data = await res.json().catch(() => { throw new Error("Server is waking up. Try again in a minute."); });
   if (!res.ok) {
     if (res.status === 401 && path !== "login") show(false);
     throw new Error(data.message);
@@ -96,7 +96,8 @@ async function load() {
   lines.clearLayers().addTo(map);
   d.routes.forEach(r => {
     const points = stopsOf(r);
-    L.polyline(points, { weight: 4, opacity: 0.6 }).addTo(lines);
+    const road = JSON.parse(r.path || "[]");
+    L.polyline(road.length ? road : points, { weight: 5, opacity: 0.7 }).addTo(lines);
     points.forEach(p => {
       const label = document.createElement("span");
       label.textContent = `${p.name} (${r.name})`;
@@ -184,7 +185,7 @@ $("editRoute").onchange = pickRoute;
 $("undoStop").onclick = () => { draft.pop(); drawDraft(); };
 $("saveStops").onclick = () => {
   if (!$("editRoute").value) return say("Add a route first");
-  api("points/" + $("editRoute").value, { points: draft }, "PUT").then(() => say("Stops saved")).catch(e => say(e.message));
+  api("points/" + $("editRoute").value, { points: draft }, "PUT").then(r => say(r.road || draft.length < 2 ? "Stops saved" : "Saved, but the road line could not load. Press Save again later.")).catch(e => say(e.message));
 };
 
 function showView() {
@@ -208,13 +209,20 @@ $("near").onclick = () => {
     me = [p.coords.latitude, p.coords.longitude];
     say("");
     showBuses();
-  }, () => say("Could not get your location. Allow location and try again."));
+  }, err => say(err.code === 1 ? locationHelp() : "Location not found. Turn on GPS and try again."), { timeout: 20000 });
 };
 // Rough guess: road is about 1.3 times the straight line, traffic speed at least 15 km/h
 function distanceText(b) {
   if (!me || !window.L) return "";
   const km = L.latLng(me).distanceTo([b.lat, b.lng]) * 1.3 / 1000;
   return `📍 about ${km.toFixed(1)} km · ~${Math.ceil(km / Math.max(15, b.speed || 0) * 60)} min`;
+}
+
+function locationHelp() {
+  if (/FBAN|FBAV|Instagram|Messenger|; wv\)/.test(navigator.userAgent)) return "Open this link in Chrome or Safari, not inside another app.";
+  return /iPhone|iPad/.test(navigator.userAgent)
+    ? "Location blocked. Settings > Privacy & Security > Location Services > Safari Websites > While Using, then reload."
+    : "Location blocked. Tap the icon beside the address > Permissions > Location > Allow, turn on phone Location, then reload.";
 }
 
 function showBuses() {
@@ -356,8 +364,23 @@ function showExtras() {
 }
 $("trip").onclick = () => api("trip", {}).catch(e => say(e.message));
 async function board(code) {
-  try { const s = await api("board", { code }); say(`✅ ${s.name} (${s.uid}) boarded`); }
-  catch (e) { say("❌ " + e.message); }
+  try {
+    const s = await api("board", { code });
+    showResult("ok", `✅ VALID\n${s.name}\nID: ${s.uid}`);
+  } catch (e) {
+    const already = e.message.includes("already");
+    showResult(already ? "warn" : "bad", already ? `⚠️ ALREADY BOARDED\n${e.message}` : `❌ NOT ACCEPTED\n${e.message}`);
+  }
+}
+let resultTimer;
+function showResult(kind, text) {
+  $("result").className = kind;
+  $("result").textContent = text;
+  $("result").hidden = false;
+  navigator.vibrate?.(kind === "ok" ? 100 : [200, 100, 200]);
+  $("result").scrollIntoView({ block: "center", behavior: "smooth" });
+  clearTimeout(resultTimer);
+  resultTimer = setTimeout(() => { $("result").hidden = true; }, 6000);
 }
 $("manual").onsubmit = e => { e.preventDefault(); board(e.target.code.value.trim()); e.target.reset(); };
 async function stopScan() {
@@ -369,12 +392,12 @@ async function stopScan() {
 $("scan").onclick = async () => {
   if (scanner) return stopScan();
   if (!window.Html5Qrcode) return say("Scanner could not load. Type the code instead.");
-  let last = "";
+  let last = "", lastAt = 0;
   scanner = new Html5Qrcode("reader");
   $("scan").textContent = "Close camera";
   try {
     await scanner.start({ facingMode: "environment" }, { fps: 5, qrbox: 200 }, code => {
-      if (code !== last) { last = code; board(code); }
+      if (code !== last || Date.now() - lastAt > 6000) { last = code; lastAt = Date.now(); board(code); }
     });
   } catch { scanner = null; $("scan").textContent = "📷 Scan QR pass"; say("Camera permission is needed"); }
 };
@@ -460,15 +483,16 @@ $("gps").onclick = () => {
   keepAwake();
   watch = navigator.geolocation.watchPosition(p => {
     const first = !position;
+    if (p.coords.accuracy > 100 && position) return; // ignore very rough fixes
     const next = { lat: p.coords.latitude, lng: p.coords.longitude };
     let speed = p.coords.speed;
     if (speed === null && position) speed = L.latLng(position).distanceTo(next) / Math.max(1, (p.timestamp - movedAt) / 1000);
     movedAt = p.timestamp;
-    position = { ...next, speed: (speed || 0) * 3.6 };
+    position = { ...next, speed: speed * 3.6 > 3 ? speed * 3.6 : 0 };
     if (first || Date.now() - sentAt > 4000) sendPosition();
   }, err => {
     if (err.code === 1) stopGps();
-    say(err.code === 1 ? "Location permission is blocked. Allow it in browser settings." : "Location not found yet: " + err.message);
+    say(err.code === 1 ? locationHelp() : "Location not found yet: " + err.message);
   }, { enableHighAccuracy: true });
   heartbeat = setInterval(sendPosition, 10000);
 };
