@@ -209,6 +209,37 @@ $("saveStops").onclick = () => {
   (hand ? Promise.resolve(draft.map(p => [p.lat, p.lng])) : roadLine(draft)).then(path => api("points/" + id, { points: draft, path }, "PUT")).then(r => say(r.road ? "✅ Saved with road line" : "⚠️ Stops saved, but the road line could not load")).catch(e => say(e.message));
 };
 
+// Map search: our buses and stops first, then places from OpenStreetMap
+let found = null;
+async function searchMap(target, q, own) {
+  if (!target || !q) return;
+  const match = own.find(x => x.name.toLowerCase().includes(q.toLowerCase()));
+  let point = match && [match.lat, match.lng], label = match?.name;
+  if (!point) {
+    say("Searching...");
+    try {
+      const res = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=bd&q=" + encodeURIComponent(q));
+      const [place] = await res.json();
+      if (place) { point = [Number(place.lat), Number(place.lon)]; label = place.display_name; }
+    } catch { return say("Search is not working now. Try again."); }
+  }
+  if (!point) return say("Nothing found. Try another spelling.");
+  say("");
+  found?.remove();
+  const text = document.createElement("span");
+  text.textContent = label.slice(0, 60);
+  found = L.circleMarker(point, { radius: 11, color: "#c1121f", interactive: false }).bindTooltip(text, { permanent: true }).addTo(target);
+  target.setView(point, 16);
+}
+$("mapSearch").onsubmit = e => {
+  e.preventDefault();
+  searchMap(map, e.target.q.value.trim(), [...data.buses.filter(live), ...data.routes.flatMap(stopsOf).filter(p => p.name)]);
+};
+$("editorSearch").onsubmit = e => {
+  e.preventDefault();
+  searchMap(editor, e.target.q.value.trim(), []);
+};
+
 function showView() {
   if (user.role !== "admin") page = "";
   $("manage").hidden = user.role !== "admin";
