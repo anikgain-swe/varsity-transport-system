@@ -24,6 +24,7 @@
   <p class="wide help">📞 Transport helpline <a id="helpline"></a></p>
   <div id="headline" class="wide" hidden><b>🚨 ALERT</b><div><span id="headlineText"></span></div></div>
   <form id="mapSearch" class="wide searchbar"><input type="search" name="q" placeholder="🔍 Search bus, stop or place" required><button>Search</button></form>
+  <div id="mapResults" class="wide results"></div>
   <div id="map" class="card"></div>
   <section id="pass" class="card" hidden><h2>Digital bus pass</h2><div id="passCard"></div><div id="qr"></div>
     <form data-post="profile"><input name="department" placeholder="Department"><input name="corridor" placeholder="Pickup area"><button>Save profile</button></form>
@@ -61,6 +62,7 @@
     <p>Click the map to add stops in order, then save.</p>
     <label><input id="byHand" type="checkbox"> ✏️ Draw the road by hand</label>
     <form id="editorSearch" class="searchbar"><input type="search" name="q" placeholder="🔍 Search a place" required><button>Search</button></form>
+    <div id="editorResults" class="results"></div>
     <div id="editor"></div>
     <button id="undoStop" class="alt">Remove last stop</button> <button id="saveStops">Save route</button> <button id="clearStops" class="alt">Clear all</button>
     <h3>Helpline number</h3>

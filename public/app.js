@@ -214,27 +214,54 @@ let found = null;
 async function searchMap(target, q, own) {
   if (!target || !q) return;
   const match = own.find(x => x.name.toLowerCase().includes(q.toLowerCase()));
-  let point = match && [match.lat, match.lng], label = match?.name;
-  if (!point) {
-    say("Searching...");
-    try {
-      const res = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=bd&q=" + encodeURIComponent(q));
-      const [place] = await res.json();
-      if (place) { point = [Number(place.lat), Number(place.lon)]; label = place.display_name; }
-    } catch { return say("Search is not working now. Try again."); }
-  }
-  if (!point) return say("Nothing found. Try another spelling.");
+  const pin = (point, label) => {
+    say("");
+    found?.remove();
+    const text = document.createElement("span");
+    text.textContent = label.slice(0, 60);
+    found = L.circleMarker(point, { radius: 11, color: "#c1121f", interactive: false }).bindTooltip(text, { permanent: true }).addTo(target);
+    target.setView(point, 16);
+  };
+  const results = $(target === map ? "mapResults" : "editorResults");
+  results.replaceChildren();
+  if (match) return pin([match.lat, match.lng], match.name);
+  say("Searching...");
+  let places;
+  try {
+    // Photon tolerates small spelling mistakes; results near Dhaka come first
+    const res = await fetch("https://photon.komoot.io/api/?limit=5&lat=23.8759&lon=90.3202&q=" + encodeURIComponent(q));
+    places = (await res.json()).features.map(f => ({
+      lat: f.geometry.coordinates[1],
+      lon: f.geometry.coordinates[0],
+      display_name: [...new Set(["name", "street", "district", "city", "country"].map(k => f.properties[k]).filter(Boolean))].join(", ")
+    }));
+  } catch { return say("Search is not working now. Try again."); }
+  if (!places.length) return say("Nothing found. Try another spelling.");
   say("");
-  found?.remove();
-  const text = document.createElement("span");
-  text.textContent = label.slice(0, 60);
-  found = L.circleMarker(point, { radius: 11, color: "#c1121f", interactive: false }).bindTooltip(text, { permanent: true }).addTo(target);
-  target.setView(point, 16);
+  const choose = place => { results.replaceChildren(); pin([Number(place.lat), Number(place.lon)], place.display_name); };
+  results.replaceChildren(...places.map(place => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "alt";
+    button.textContent = place.display_name;
+    button.onclick = () => choose(place);
+    return button;
+  }));
 }
 $("mapSearch").onsubmit = e => {
   e.preventDefault();
   searchMap(map, e.target.q.value.trim(), [...data.buses.filter(live), ...data.routes.flatMap(stopsOf).filter(p => p.name)]);
 };
+// Suggestions while typing, after a short pause
+for (const [form, target] of [["mapSearch", () => map], ["editorSearch", () => editor]]) {
+  let timer;
+  $(form).q.oninput = e => {
+    clearTimeout(timer);
+    const q = e.target.value.trim();
+    if (q.length >= 3) timer = setTimeout(() => searchMap(target(), q, []), 600);
+  };
+  $(form).addEventListener("submit", () => clearTimeout(timer));
+}
 $("editorSearch").onsubmit = e => {
   e.preventDefault();
   searchMap(editor, e.target.q.value.trim(), []);
