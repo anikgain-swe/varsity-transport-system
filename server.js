@@ -266,14 +266,14 @@ async function roadPath(points) {
 // Stops placed on the map, in order: [{ name, lat, lng }]
 app.put("/api/points/:id", only("admin"), async (req, res) => {
   const list = req.body?.points;
-  const ok = Array.isArray(list) && list.length <= 60 && list.every(p => p && text(p.name) && Number.isFinite(p.lat) && Number.isFinite(p.lng));
+  const ok = Array.isArray(list) && list.length <= 500 && list.every(p => p && Number.isFinite(p.lat) && Number.isFinite(p.lng));
   if (!ok) return fail(res, 400, "Invalid stops");
   const points = list.map(p => ({ name: text(p.name).slice(0, 60), lat: p.lat, lng: p.lng }));
   // use the road line the browser found, otherwise try from the server
   const sent = req.body.path;
   const valid = Array.isArray(sent) && sent.length > 1 && sent.length <= 30000 && sent.every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
   const path = valid ? sent : await roadPath(points);
-  await run("UPDATE routes SET points=?,stops=?,path=? WHERE id=?", JSON.stringify(points), points.map(p => p.name).join(", "), JSON.stringify(path), Number(req.params.id));
+  await run("UPDATE routes SET points=?,stops=?,path=? WHERE id=?", JSON.stringify(points), points.map(p => p.name).filter(Boolean).join(", "), JSON.stringify(path), Number(req.params.id));
   changed(); res.json({ road: path.length > 0 });
 });
 

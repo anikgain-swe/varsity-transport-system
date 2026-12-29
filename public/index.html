@@ -58,8 +58,9 @@
     <h3>Route stops on map</h3>
     <select id="editRoute"></select>
     <p>Click the map to add stops in order, then save.</p>
+    <label><input id="byHand" type="checkbox"> ✏️ Draw the road by hand</label>
     <div id="editor"></div>
-    <button id="undoStop" class="alt">Remove last stop</button> <button id="saveStops">Save stops</button>
+    <button id="undoStop" class="alt">Remove last stop</button> <button id="saveStops">Save route</button> <button id="clearStops" class="alt">Clear all</button>
     <h3>Helpline number</h3>
     <form id="helpForm"><input name="phone" type="tel" required><button>Save number</button></form>
     <h3>Trip report</h3><p id="summary"></p><ul id="trips"></ul><button id="csv" class="alt">Download report (CSV)</button>

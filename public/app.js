@@ -98,7 +98,7 @@ async function load() {
     const points = stopsOf(r);
     const road = JSON.parse(r.path || "[]");
     L.polyline(road.length ? road : points, { weight: 5, opacity: 0.7 }).addTo(lines);
-    points.forEach(p => {
+    points.filter(p => p.name).forEach(p => {
       const label = document.createElement("span");
       label.textContent = `${p.name} (${r.name})`;
       L.circleMarker(p, { radius: 6, fillOpacity: 1, fillColor: myStop() === `${r.id}:${p.name}` ? "#ffc107" : "#fff" })
@@ -148,15 +148,18 @@ let editor, draftLayer, draft = [];
 function drawDraft() {
   draftLayer.clearLayers();
   L.polyline(draft).addTo(draftLayer);
-  draft.forEach((p, i) => {
+  let number = 0;
+  draft.forEach(p => {
+    if (!p.name) return L.circleMarker(p, { radius: 3, interactive: false }).addTo(draftLayer);
     const label = document.createElement("span");
-    label.textContent = `${i + 1}. ${p.name}`;
+    label.textContent = `${++number}. ${p.name}`;
     L.circleMarker(p, { radius: 6 }).bindTooltip(label, { permanent: true }).addTo(draftLayer);
   });
 }
 function pickRoute() {
   const route = data.routes.find(r => String(r.id) === $("editRoute").value);
   draft = route ? stopsOf(route) : [];
+  $("byHand").checked = draft.some(p => !p.name);
   drawDraft();
   if (draft.length) editor.fitBounds(draft.map(p => [p.lat, p.lng]), { maxZoom: 15 });
 }
@@ -174,13 +177,15 @@ async function roadLine(points) {
 function showEditor() {
   if (!window.L) return;
   if (!editor) {
-    editor = L.map("editor").setView([23.8759, 90.3202], 12);
+    editor = L.map("editor", { boxZoom: false }).setView([23.8759, 90.3202], 12);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap contributors" }).addTo(editor);
     draftLayer = L.layerGroup().addTo(editor);
     editor.on("click", e => {
       if (!$("editRoute").value) return say("Add a route first");
-      const name = prompt("Stop name");
-      if (!name?.trim()) return;
+      // by hand: a click adds a road bend, Shift+click adds a named stop
+      const bend = $("byHand").checked && !e.originalEvent.shiftKey;
+      const name = bend ? "" : prompt("Stop name");
+      if (name === null || (!bend && !name.trim())) return;
       draft.push({ name: name.trim(), lat: e.latlng.lat, lng: e.latlng.lng });
       drawDraft();
     });
@@ -194,12 +199,14 @@ function showEditor() {
 }
 $("editRoute").onchange = pickRoute;
 $("undoStop").onclick = () => { draft.pop(); drawDraft(); };
+$("clearStops").onclick = () => { if (confirm("Remove all points of this route?")) { draft = []; drawDraft(); } };
 $("saveStops").onclick = () => {
   if (!$("editRoute").value) return say("Add a route first");
-  if (draft.length < 2) return say("Add at least 2 stops");
-  say("Finding the road...");
+  if (draft.filter(p => p.name).length < 2) return say("Add at least 2 named stops");
+  const hand = $("byHand").checked || draft.some(p => !p.name);
+  say(hand ? "Saving..." : "Finding the road...");
   const id = $("editRoute").value;
-  roadLine(draft).then(path => api("points/" + id, { points: draft, path }, "PUT")).then(r => say(r.road ? "✅ Saved with road line" : "⚠️ Stops saved, but the road line could not load")).catch(e => say(e.message));
+  (hand ? Promise.resolve(draft.map(p => [p.lat, p.lng])) : roadLine(draft)).then(path => api("points/" + id, { points: draft, path }, "PUT")).then(r => say(r.road ? "✅ Saved with road line" : "⚠️ Stops saved, but the road line could not load")).catch(e => say(e.message));
 };
 
 function showView() {
@@ -281,7 +288,7 @@ function showBuses() {
     for (let n = Math.min(near, mine); n < Math.max(near, mine); n++) metres += gap(points[n], points[n + 1]);
     const km = metres * 1.2 / 1000;
     const info = document.createElement("small");
-    info.textContent = `🚏 ${points[mine].name}: bus is near ${points[near].name}, about ${km.toFixed(1)} km · ~${Math.ceil(km / Math.max(15, b.speed || 0) * 60)} min`;
+    info.textContent = `🚏 ${points[mine].name}: bus is near ${points.filter(p => p.name).sort((a, c) => gap(b, a) - gap(b, c))[0].name}, about ${km.toFixed(1)} km · ~${Math.ceil(km / Math.max(15, b.speed || 0) * 60)} min`;
     $("buses").children[i].append(info);
   });
   // Admin sees each bus driver's latest alert on that bus, for 12 hours
