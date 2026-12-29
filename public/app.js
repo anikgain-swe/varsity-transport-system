@@ -441,23 +441,42 @@ $("trip").onclick = () => api("trip", {}).catch(e => say(e.message));
 async function board(code) {
   try {
     const s = await api("board", { code });
-    showResult("ok", `✅ VALID\n${s.name}\nID: ${s.uid}`);
+    showResult("ok", `✅\nPASS\n${s.name}\nID: ${s.uid}`);
   } catch (e) {
     const already = e.message.includes("already");
-    showResult(already ? "warn" : "bad", already ? `⚠️ ALREADY BOARDED\n${e.message}` : `❌ NOT ACCEPTED\n${e.message}`);
+    showResult(already ? "warn" : "bad", already ? `⚠️\nALREADY BOARDED\n${e.message}` : `❌\nFAILED\n${e.message}`);
   }
 }
-let resultTimer;
+let resultTimer, audio;
+// Phones only allow sound after a tap, so this is prepared when a button is pressed
+function readySound() {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (Audio) (audio ||= new Audio()).resume();
+}
+function beep(tones) {
+  if (!audio) return;
+  tones.forEach((frequency, i) => {
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    const start = audio.currentTime + i * 0.16;
+    osc.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.25, start);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(start);
+    osc.stop(start + 0.15);
+  });
+}
 function showResult(kind, text) {
   $("result").className = kind;
-  $("result").textContent = text;
+  $("result").firstElementChild.textContent = text;
   $("result").hidden = false;
-  navigator.vibrate?.(kind === "ok" ? 100 : [200, 100, 200]);
-  $("result").scrollIntoView({ block: "center", behavior: "smooth" });
+  navigator.vibrate?.(kind === "ok" ? 120 : [200, 100, 200]);
+  beep({ ok: [880, 1320], warn: [520, 520], bad: [220, 180] }[kind]);
   clearTimeout(resultTimer);
-  resultTimer = setTimeout(() => { $("result").hidden = true; }, 6000);
+  resultTimer = setTimeout(() => { $("result").hidden = true; }, 3500);
 }
-$("manual").onsubmit = e => { e.preventDefault(); board(e.target.code.value.trim()); e.target.reset(); };
+$("result").onclick = () => { $("result").hidden = true; };
+$("manual").onsubmit = e => { e.preventDefault(); readySound(); board(e.target.code.value.trim()); e.target.reset(); };
 async function stopScan() {
   const running = scanner;
   scanner = null;
@@ -465,6 +484,7 @@ async function stopScan() {
   if (running) await running.stop().catch(() => {});
 }
 $("scan").onclick = async () => {
+  readySound();
   if (scanner) return stopScan();
   if (!window.Html5Qrcode) return say("Scanner could not load. Type the code instead.");
   let last = "", lastAt = 0;

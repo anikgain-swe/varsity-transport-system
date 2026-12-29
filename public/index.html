@@ -32,7 +32,7 @@
   <section id="driver" class="card" hidden>
     <h2>Driver</h2>
     <button id="trip">Start trip</button> <button id="scan" class="alt">📷 Scan QR pass</button>
-    <p id="tripInfo"></p><div id="reader"></div><div id="result" role="alert" hidden></div>
+    <p id="tripInfo"></p><div id="reader"></div>
     <form id="manual"><input name="code" placeholder="Or type the pass code"><button class="alt">Check pass</button></form>
     <button id="gps">Start sharing location</button>
     <form data-post="driver"><input name="seats" type="number" min="0" placeholder="Free seats" required><button>Update seats</button></form>
@@ -77,6 +77,7 @@
   <details class="card"><summary>Change password</summary>
     <form data-post="password"><input name="old" type="password" placeholder="Current password" required><input name="password" type="password" placeholder="New password (8+)" required><button>Change</button></form></details>
 </main>
+<div id="result" role="alert" hidden><p></p></div>
 <dialog id="box"><form method="dialog"><h3></h3><div></div><menu><button value="ok">OK</button><button value="cancel" class="alt" formnovalidate>Cancel</button></menu></form></dialog>
 <div id="sheet"></div>
 <script src="/socket.io/socket.io.js"></script>
