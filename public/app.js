@@ -23,13 +23,9 @@ const fields = {
   route: { name: "Route name", stops: "Stops", times: "Times" },
   user: { name: "Name", password: "New password (leave empty to keep)" }
 };
-function editItem(type, item) {
-  const body = {};
-  for (const [key, label] of Object.entries(fields[type])) {
-    const value = prompt(label, item[key] ?? "");
-    if (value === null) return;
-    body[key] = value;
-  }
+async function editItem(type, item) {
+  const body = await ask("Edit " + (type === "user" ? "account" : type), Object.entries(fields[type]).map(([key, label]) => ({ key, label, value: item[key] ?? "" })), "Save");
+  if (!body) return;
   api(`admin/${type}/${item.id}`, body, "PUT").then(() => say("Saved")).catch(e => say(e.message));
 }
 
@@ -42,7 +38,7 @@ function list(id, items, label, type) {
       const del = document.createElement("button");
       del.textContent = "Delete";
       del.className = "alt";
-      del.onclick = () => confirm("Delete?") && api(`admin/${type}/${item.id}`, null, "DELETE").catch(e => say(e.message));
+      del.onclick = async () => await ask("Delete this item?", [], "Delete") && api(`admin/${type}/${item.id}`, null, "DELETE").catch(e => say(e.message));
       li.append(del);
       if (fields[type]) {
         const change = document.createElement("button");
@@ -180,11 +176,11 @@ function showEditor() {
     editor = L.map("editor", { boxZoom: false }).setView([23.8759, 90.3202], 12);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap contributors" }).addTo(editor);
     draftLayer = L.layerGroup().addTo(editor);
-    editor.on("click", e => {
+    editor.on("click", async e => {
       if (!$("editRoute").value) return say("Add a route first");
       // by hand: a click adds a road bend, Shift+click adds a named stop
       const bend = $("byHand").checked && !e.originalEvent.shiftKey;
-      const name = bend ? "" : prompt("Stop name");
+      const name = bend ? "" : (await ask("Add a bus stop", [{ key: "name", label: "Stop name", value: "" }], "Add"))?.name ?? null;
       if (name === null || (!bend && !name.trim())) return;
       draft.push({ name: name.trim(), lat: e.latlng.lat, lng: e.latlng.lng });
       drawDraft();
@@ -199,7 +195,7 @@ function showEditor() {
 }
 $("editRoute").onchange = pickRoute;
 $("undoStop").onclick = () => { draft.pop(); drawDraft(); };
-$("clearStops").onclick = () => { if (confirm("Remove all points of this route?")) { draft = []; drawDraft(); } };
+$("clearStops").onclick = async () => { if (await ask("Remove all points of this route?", [], "Remove")) { draft = []; drawDraft(); } };
 $("saveStops").onclick = () => {
   if (!$("editRoute").value) return say("Add a route first");
   if (draft.filter(p => p.name).length < 2) return say("Add at least 2 named stops");
@@ -493,13 +489,58 @@ $("csv").onclick = () => {
   a.click();
 };
 
+// Our own popup: resolves to the typed values, or null on cancel
+function ask(title, inputs, okText) {
+  const box = $("box");
+  box.querySelector("h3").textContent = title;
+  box.querySelector("[value=ok]").textContent = okText;
+  box.querySelector("[value=ok]").classList.toggle("danger", !inputs.length);
+  const rows = inputs.map(({ key, label, value }) => {
+    const row = document.createElement("label");
+    const input = Object.assign(document.createElement("input"), { name: key, value, type: key === "password" ? "password" : "text" });
+    row.append(label, input);
+    return row;
+  });
+  box.querySelector("div").replaceChildren(...rows);
+  box.returnValue = "";
+  box.showModal();
+  return new Promise(done => box.addEventListener("close", () => {
+    done(box.returnValue === "ok" ? Object.fromEntries(new FormData(box.querySelector("form"))) : null);
+  }, { once: true }));
+}
+
+const el = (tag, className, text) => Object.assign(document.createElement(tag), { className: className || "", textContent: text ?? "" });
+function printSheet(kind) {
+  const sheet = $("sheet");
+  if (kind === "pass") {
+    const card = el("div", "idcard"), info = el("div", "info"), side = el("div", "side"), p = data.profile;
+    info.append(el("h2", "", user.name), el("p", "", `ID: ${user.uid}`), el("p", "", `Department: ${p.department || "-"}`), el("p", "", `Pickup: ${p.corridor || "-"}`));
+    const canvas = $("qr").querySelector("canvas");
+    if (canvas) side.append(Object.assign(new Image(), { src: canvas.toDataURL() }));
+    side.append(el("small", "", "Scan to board"));
+    const body = el("div", "body");
+    body.append(info, side);
+    card.append(el("header", "", "daffoRide · STUDENT BUS PASS"), body, el("footer", "", `Helpline ${data.helpline}`));
+    sheet.replaceChildren(card);
+  } else {
+    const table = el("table"), head = table.insertRow();
+    ["Route", "Stops", "Times"].forEach(t => head.append(el("th", "", t)));
+    data.routes.forEach(r => {
+      const row = table.insertRow();
+      [r.name, r.stops, r.times].forEach(t => row.insertCell().textContent = t || "-");
+    });
+    sheet.replaceChildren(el("h1", "", "daffoRide · Bus Schedule"), el("p", "", `Printed ${new Date().toLocaleDateString()} · Helpline ${data.helpline}`), table);
+  }
+  setTimeout(() => window.print(), 200); // let the QR image load
+}
+
 function showPass() {
   $("pass").hidden = user.role !== "student";
   const p = data.profile;
   $("passCard").textContent = `${user.name}\nID: ${user.uid}\nDepartment: ${p.department || "-"}\nPickup: ${p.corridor || "-"}`;
 }
 document.querySelectorAll("[data-print]").forEach(button => {
-  button.onclick = () => { document.body.dataset.print = button.dataset.print; window.print(); };
+  button.onclick = () => printSheet(button.dataset.print);
 });
 
 $("auth").onsubmit = async e => {

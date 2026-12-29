@@ -77,6 +77,8 @@
   <details class="card"><summary>Change password</summary>
     <form data-post="password"><input name="old" type="password" placeholder="Current password" required><input name="password" type="password" placeholder="New password (8+)" required><button>Change</button></form></details>
 </main>
+<dialog id="box"><form method="dialog"><h3></h3><div></div><menu><button value="ok">OK</button><button value="cancel" class="alt" formnovalidate>Cancel</button></menu></form></dialog>
+<div id="sheet"></div>
 <script src="/socket.io/socket.io.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
