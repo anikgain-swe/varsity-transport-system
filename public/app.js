@@ -160,6 +160,17 @@ function pickRoute() {
   drawDraft();
   if (draft.length) editor.fitBounds(draft.map(p => [p.lat, p.lng]), { maxZoom: 15 });
 }
+async function roadLine(points) {
+  const coords = points.map(p => `${p.lng},${p.lat}`).join(";");
+  for (const base of ["https://router.project-osrm.org/route/v1/driving/", "https://routing.openstreetmap.de/routed-car/route/v1/driving/"]) {
+    try {
+      const res = await fetch(`${base}${coords}?overview=full&geometries=geojson`, { signal: AbortSignal.timeout(10000) });
+      const found = await res.json();
+      return found.routes[0].geometry.coordinates.map(([lng, lat]) => [+lat.toFixed(5), +lng.toFixed(5)]);
+    } catch {} // try the next server
+  }
+  return [];
+}
 function showEditor() {
   if (!window.L) return;
   if (!editor) {
@@ -185,7 +196,10 @@ $("editRoute").onchange = pickRoute;
 $("undoStop").onclick = () => { draft.pop(); drawDraft(); };
 $("saveStops").onclick = () => {
   if (!$("editRoute").value) return say("Add a route first");
-  api("points/" + $("editRoute").value, { points: draft }, "PUT").then(r => say(r.road || draft.length < 2 ? "Stops saved" : "Saved, but the road line could not load. Press Save again later.")).catch(e => say(e.message));
+  if (draft.length < 2) return say("Add at least 2 stops");
+  say("Finding the road...");
+  const id = $("editRoute").value;
+  roadLine(draft).then(path => api("points/" + id, { points: draft, path }, "PUT")).then(r => say(r.road ? "✅ Saved with road line" : "⚠️ Stops saved, but the road line could not load")).catch(e => say(e.message));
 };
 
 function showView() {
